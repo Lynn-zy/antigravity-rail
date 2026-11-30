@@ -1243,9 +1243,9 @@
             '700': { label: '700 行 · 宽松档', summary: '网络稳定且常写较长单文件时使用，放宽单次行数目标' },
           },
           respPresets: {
-            4: { label: '4 次 · 敏感档', summary: '同轮连续 4 次无正文调工具即立即提醒汇报，更快拉回可见性' },
-            6: { label: '6 次 · 标准档', summary: '日常默认，允许单阶段连续读查，达 6 次无正文调工具时同轮立即提醒汇报' },
-            10: { label: '10 次 · 宽松档', summary: '适合深度排查或大型重构，减少中途静默触发同轮提醒' },
+            2: { label: '2 次 · 敏感档', summary: '同轮连续 2 次无正文调工具即立即提醒汇报，更快拉回可见性' },
+            3: { label: '3 次 · 标准档', summary: '日常默认，允许紧凑的连续读查，达 3 次无正文调工具时同轮立即提醒汇报' },
+            5: { label: '5 次 · 宽松档', summary: '适合深度排查或大型重构，减少中途静默触发同轮提醒' },
           },
           writeMasterOn: (label) => `已启用（${label}），常驻规则与检测已生效`,
           writeMasterOff: '已关闭，已从 AGENTS.md 移除分段写入规则并停用检测',
@@ -1399,9 +1399,9 @@
             '700': { label: '700 lines · Relaxed', summary: 'Higher per-write target for stable networks and longer single files' },
           },
           respPresets: {
-            4: { label: '4 calls · Sensitive', summary: 'Reminds in the same turn after 4 consecutive silent tool calls to restore visibility faster' },
-            6: { label: '6 calls · Standard', summary: 'Balanced default allowing brief read/search bursts before a same-turn progress reminder' },
-            10: { label: '10 calls · Relaxed', summary: 'Suited for deep investigations or large refactors with fewer mid-turn interruptions' },
+            2: { label: '2 calls · Sensitive', summary: 'Reminds in the same turn after 2 consecutive silent tool-calling steps to restore visibility quickly' },
+            3: { label: '3 calls · Standard', summary: 'Balanced default allowing a short read/search burst before a same-turn progress reminder' },
+            5: { label: '5 calls · Relaxed', summary: 'Suited for deep investigations or large refactors with fewer mid-turn interruptions' },
           },
           writeMasterOn: (label) => `Enabled (${label}). Rules and oversize detection are active`,
           writeMasterOff: 'Disabled. Removed from AGENTS.md and paused oversize detection',
@@ -1563,7 +1563,7 @@
       let lastSettingsSnapshot = '';
       let currentSettings = {
         writeGuard: { enabled: true, presetId: '500', hookEnabled: true },
-        responsive: { enabled: true, silentThreshold: 6, hookEnabled: true },
+        responsive: { enabled: true, silentThreshold: 3, hookEnabled: true },
         toolLocale: { enabled: true, hookEnabled: true },
       };
       let lastStats = {

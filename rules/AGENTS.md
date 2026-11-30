@@ -1,6 +1,6 @@
 # Antigravity Rail
 
-<!-- Active modules: Write Guard: 500 lines · Standard | Responsive Mode: 6 calls | Tool Locale: On (adjust in the Antigravity Rail side pane) -->
+<!-- Active modules: Write Guard: 500 lines · Standard | Responsive Mode: 3 calls | Tool Locale: On (adjust in the Antigravity Rail side pane) -->
 
 ## Chunked Write Guard
 

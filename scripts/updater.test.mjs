@@ -195,7 +195,7 @@ test('PluginUpdater end-to-end check, install, config preservation, and reload f
     updateSettings(
       {
         writeGuard: { presetId: '300', hookEnabled: false },
-        responsive: { silentThreshold: 4 },
+        responsive: { silentThreshold: 2 },
         toolLocale: { enabled: false },
       },
       { configPath, rulesPath },
@@ -283,7 +283,7 @@ test('PluginUpdater end-to-end check, install, config preservation, and reload f
     const preserved = readSettings({ configPath });
     assert.equal(preserved.writeGuard.presetId, '300');
     assert.equal(preserved.writeGuard.hookEnabled, false);
-    assert.equal(preserved.responsive.silentThreshold, 4);
+    assert.equal(preserved.responsive.silentThreshold, 2);
     assert.equal(preserved.toolLocale.enabled, false);
     assert.equal(readTriggerStats({ eventsPath }).writeOversizeCount, 1);
     const syncedRules = fs.readFileSync(rulesPath, 'utf8');

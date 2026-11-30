@@ -47,8 +47,16 @@ test('buildPanelState exposes all three modules, preset orders, and version', ()
     );
     assert.equal(state.settings.writeGuard.enabled, true);
     assert.equal(state.settings.writeGuard.presetId, '500');
-    assert.equal(state.settings.responsive.silentThreshold, 6);
+    assert.equal(state.settings.responsive.silentThreshold, 3);
     assert.equal(state.settings.toolLocale.hookEnabled, true);
+
+    // 历史遗留档位（如旧版 6 次）读取时平滑回退至新默认值 3
+    fs.writeFileSync(
+      ws.configPath,
+      JSON.stringify({ responsive: { enabled: true, silentThreshold: 6, hookEnabled: true } }),
+      'utf8',
+    );
+    assert.equal(readSettings({ configPath: ws.configPath }).responsive.silentThreshold, 3);
   } finally {
     ws.cleanup();
   }

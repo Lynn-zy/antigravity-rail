@@ -79,7 +79,7 @@ Expected output on a fresh install (`3/3 modules enabled: 500-line write preset 
 
 ```text
 [antigravity-rail] 安装/更新完成：.../.gemini/config/plugins/antigravity-rail
-[antigravity-rail] 当前状态：3/3 模块已启用（写入 500 行档 / 静默 6 次档）
+[antigravity-rail] 当前状态：3/3 模块已启用（写入 500 行档 / 静默 3 次档）
 ```
 
 Then open **Antigravity Rail** from Antigravity's side pane to confirm it loaded (on first install, reload Antigravity if the plugin does not appear immediately). The installer copies runtime files into `~/.gemini/config/plugins/antigravity-rail` without modifying Antigravity's `config.json`. Re-running it to upgrade removes stale `.mjs` files, preserves `config/settings.json`, re-renders `rules/AGENTS.md`, and restarts any running Sidecar automatically via `config/sidecar.pid`.
@@ -128,7 +128,7 @@ Prevents single `write_file` or full-file `edit_file` calls from streaming 1,000
 Stops the agent from firing tools silently at the start of a turn or disappearing behind collapsed "Exploring" streaks, and keeps workspace file mentions clickable.
 
 - The first user message is never interrupted; compliant turns pass through silently.
-- **Same-turn silent streak check**: Mid-turn, if consecutive silent tool-calling `PLANNER_RESPONSE` steps reach the selected preset (`4 · Sensitive` / **`6 · Standard (default)`** / `10 · Relaxed`), `PreInvocation` immediately injects `<responsive-progress>` before the next model call. The counter resets after any visible progress update or reminder so long investigations stay covered without spamming.
+- **Same-turn silent streak check**: Mid-turn, if consecutive silent tool-calling `PLANNER_RESPONSE` steps reach the selected preset (`2 · Sensitive` / **`3 · Standard (default)`** / `5 · Relaxed`), `PreInvocation` immediately injects `<responsive-progress>` before the next model call. The counter resets after any visible progress update or reminder so long investigations stay covered without spamming.
 - **Next-turn opener check**: At the start of a new turn, `PreInvocation` checks whether the previous turn fired tools with no opening text and injects `<responsive-mode>` once if so.
 - **Same-turn file-link check**: Mid-turn, if the latest visible reply cites known workspace files (from prior `read_file` / `edit_file` / `write_file` calls or `file:///` links in the session) in plain backticks instead of `[filename](file:///...)`, it injects `<responsive-file-links>` once per turn.
 - Subagent sessions and background task events are skipped.
