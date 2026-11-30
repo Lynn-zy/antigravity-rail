@@ -13,7 +13,7 @@
 [![Node.js](https://img.shields.io/badge/node-%3E%3D20%20%C2%B7%200%20deps-111827?style=flat-square)](./package.json)
 [![协议: MIT](https://img.shields.io/badge/license-MIT-64748B?style=flat-square)](./LICENSE)
 
-[English](./README.zh-CN.md) · **简体中文**
+[English](./README.en.md) · **简体中文**
 
 </div>
 
