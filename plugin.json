@@ -1,7 +1,7 @@
 {
   "name": "antigravity-rail",
   "displayName": "Antigravity Rail",
-  "version": "3.1.1",
+  "version": "3.1.2",
   "description": "Unified Antigravity agent guardrails: chunked file writes (700/500/300 presets), responsive opening & progress replies, and user-language tool UI summaries, controlled live from a side-pane UI.",
   "author": {
     "name": "Lynn-zy",
