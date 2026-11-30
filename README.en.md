@@ -181,7 +181,7 @@ flowchart LR
 - **Fail-open everywhere**: Malformed stdin, corrupted JSON, missing `transcript.jsonl`, or disk errors return `{}` so Antigravity continues normally.
 - **Zero CDP injection**: Never requires `--remote-debugging-port`, never patches desktop shortcuts, launchers, or host binaries, and never force-restarts the host or injects scripts into the renderer process.
 - **No tampering with native prompts or requests**: Never intercepts client-to-server request payloads, built-in system prompts, or internal planner configs. Guardrails apply solely through official `rules/AGENTS.md` and `PreInvocation` `systemMessage` steps.
-- **Strict official extension boundary**: Uses only Antigravity's documented `rules`, `hooks`, and `sidecar` APIs. No account switching, quota polling, or client-restriction bypasses, steering clear of Terms of Service gray areas.
+- **Strict official extension boundary**: Uses only Antigravity's documented `rules`, `hooks`, and `sidecar` APIs. No client-restriction bypasses.
 - **Single source of truth & self-contained footprint**: All thresholds, defaults, and `rules/AGENTS.md` templates live in [`scripts/config.mjs`](./scripts/config.mjs). Side-pane edits write atomically to `config/settings.json` and sync `rules/AGENTS.md`, while pending queues, PID files, and event logs stay inside the plugin directory without touching host `config.json`.
 
 ## Development & Status
