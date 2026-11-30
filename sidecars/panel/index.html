@@ -1070,7 +1070,7 @@
         <div id="respPresetList" class="preset-list" role="group" data-i18n-aria="respPresetAria" aria-label="Silent tool-call streak thresholds"></div>
         <div class="toggle-card">
           <div class="toggle-info">
-            <div class="toggle-title" data-i18n="respHookTitle">Next-Turn Correction Hook</div>
+            <div class="toggle-title" data-i18n="respHookTitle">Reply &amp; Progress Correction Hook</div>
             <p id="respHookDesc" class="toggle-desc"></p>
           </div>
           <button id="respHookToggle" type="button" role="switch" aria-checked="true" data-i18n-aria="respHookAria" aria-label="Toggle Responsive Mode Hook" class="switch-btn"></button>
@@ -1209,7 +1209,7 @@
           respMasterTitle: '启用先回话与途中汇报规范',
           respMasterAria: '启用响应汇报模块',
           respPresetAria: '中途静默阈值档位',
-          respHookTitle: '犯规后轮间纠偏 Hook',
+          respHookTitle: '响应与途中汇报纠偏 Hook',
           respHookAria: '响应汇报 Hook 开关',
           localeMasterTitle: '启用工具摘要语言匹配规范',
           localeMasterAria: '启用工具摘要语言模块',
@@ -1243,9 +1243,9 @@
             '700': { label: '700 行 · 宽松档', summary: '网络稳定且常写较长单文件时使用，放宽单次行数目标' },
           },
           respPresets: {
-            4: { label: '4 次 · 敏感档', summary: '中途连续 4 次无正文调用工具即判犯规，更快拉回可见性' },
-            6: { label: '6 次 · 标准档', summary: '日常默认，允许单阶段连续读查，达 6 次无正文调工具后下一轮纠偏' },
-            10: { label: '10 次 · 宽松档', summary: '适合深度排查或大型重构，减少中途静默触发纠偏' },
+            4: { label: '4 次 · 敏感档', summary: '同轮连续 4 次无正文调工具即立即提醒汇报，更快拉回可见性' },
+            6: { label: '6 次 · 标准档', summary: '日常默认，允许单阶段连续读查，达 6 次无正文调工具时同轮立即提醒汇报' },
+            10: { label: '10 次 · 宽松档', summary: '适合深度排查或大型重构，减少中途静默触发同轮提醒' },
           },
           writeMasterOn: (label) => `已启用（${label}），常驻规则与检测已生效`,
           writeMasterOff: '已关闭，已从 AGENTS.md 移除分段写入规则并停用检测',
@@ -1253,7 +1253,7 @@
           writeHookOff: '已关闭，仅记录超限统计，不向模型上下文注入提醒',
           respMasterOn: (label) => `已启用（${label}），要求先回话并在长任务途中汇报`,
           respMasterOff: '已关闭，已从 AGENTS.md 移除响应汇报规则并停用 Hook',
-          respHookOn: (n) => `上一轮开场空正文或中途连续 ${n} 次静默调工具时下一轮纠偏；同轮途中汇报把已知文件写成反引号时立即提醒改用链接`,
+          respHookOn: (n) => `同轮连续 ${n} 次静默调工具时立即提醒汇报（按静默段重置）；上一轮开场空正文时下轮纠偏；已知文件写成反引号时同轮提醒改用链接`,
           respHookOff: '已关闭，仅靠常驻规则约束，不向模型上下文注入纠偏提醒',
           localeMasterOn: '已启用，要求步骤标题、聚焦状态和命令摘要始终匹配用户语言',
           localeMasterOff: '已关闭，已从 AGENTS.md 移除摘要语言规则并停用 Hook',
@@ -1365,7 +1365,7 @@
           respMasterTitle: 'Enable Reply-First & Progress Updates',
           respMasterAria: 'Toggle Responsive Mode',
           respPresetAria: 'Silent tool-call streak thresholds',
-          respHookTitle: 'Next-Turn Correction Hook',
+          respHookTitle: 'Reply & Progress Correction Hook',
           respHookAria: 'Toggle Responsive Mode Hook',
           localeMasterTitle: "Match User's Language for Tool Summaries",
           localeMasterAria: 'Toggle Tool Locale module',
@@ -1399,9 +1399,9 @@
             '700': { label: '700 lines · Relaxed', summary: 'Higher per-write target for stable networks and longer single files' },
           },
           respPresets: {
-            4: { label: '4 calls · Sensitive', summary: 'Triggers after 4 consecutive silent tool calls to restore visibility faster' },
-            6: { label: '6 calls · Standard', summary: 'Balanced default allowing brief read/search bursts before reminding' },
-            10: { label: '10 calls · Relaxed', summary: 'Suited for deep investigations or large refactors with fewer interruptions' },
+            4: { label: '4 calls · Sensitive', summary: 'Reminds in the same turn after 4 consecutive silent tool calls to restore visibility faster' },
+            6: { label: '6 calls · Standard', summary: 'Balanced default allowing brief read/search bursts before a same-turn progress reminder' },
+            10: { label: '10 calls · Relaxed', summary: 'Suited for deep investigations or large refactors with fewer mid-turn interruptions' },
           },
           writeMasterOn: (label) => `Enabled (${label}). Rules and oversize detection are active`,
           writeMasterOff: 'Disabled. Removed from AGENTS.md and paused oversize detection',
@@ -1409,7 +1409,7 @@
           writeHookOff: 'Disabled. Counts oversize writes without injecting reminders',
           respMasterOn: (label) => `Enabled (${label}). Enforces opening replies and progress updates`,
           respMasterOff: 'Disabled. Removed from AGENTS.md and paused Responsive Hook',
-          respHookOn: (n) => `Next-turn reminder after a silent opener or ${n} silent calls; same-turn reminder if known files use plain backticks instead of links`,
+          respHookOn: (n) => `Same-turn reminder after ${n} consecutive silent calls (resets per streak) or unlinked known files; next-turn reminder after a silent opener`,
           respHookOff: 'Disabled. Enforced by AGENTS.md rules only without Hook injection',
           localeMasterOn: "Enabled. Keeps step titles, focus status, and command summaries in the user's language",
           localeMasterOff: 'Disabled. Removed from AGENTS.md and paused Tool Locale Hook',

@@ -9,6 +9,7 @@ import { updateSettings } from './config.mjs';
 import {
   REMINDER,
   buildFileLinkReminder,
+  buildSilentProgressReminder,
   extractBacktickFileCandidates,
   handlePreInvocation,
 } from './responsive-core.mjs';
@@ -17,6 +18,9 @@ import { readTriggerStats } from './stats.mjs';
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const HOOK_ENTRY = path.join(SCRIPT_DIR, 'responsive-hook.mjs');
 const REMINDED = { injectSteps: [{ systemMessage: { systemMessage: REMINDER } }] };
+const progressReminded = (count) => ({
+  injectSteps: [{ systemMessage: { systemMessage: buildSilentProgressReminder(count) } }],
+});
 
 const userInput = (text) => ({
   type: 'USER_INPUT',
@@ -97,29 +101,51 @@ test('首条用户消息与合规上一轮不触发提醒，开场空正文调�
   }
 });
 
-test('中途静默阈值档位（4 / 6 / 10）与模块/Hook 开关实时生效', () => {
+test('同轮中途静默阈值档位（4 / 6 / 10）、并发工具计数口径与开关实时生效', () => {
   const ws = createTempEnv();
   try {
+    const progressMsg = buildSilentProgressReminder(6);
+    assert.match(progressMsg, /<responsive-progress>/);
+    assert.match(progressMsg, /\b6\b/);
+    assert.doesNotMatch(progressMsg, /[\u4e00-\u9fff]/);
+
+    // 单次 PLANNER_RESPONSE 并行调用 6 个工具仅计为 1 步，不触发 6 步静默阈值
+    const singleParallelBatch = ws.writeTranscript([
+      userInput('排查卡顿'),
+      plannerResponse('我先查播放器代码。'),
+      toolResult(),
+      plannerResponse(
+        '',
+        Array.from({ length: 6 }, () => ({ name: 'read_file' })),
+      ),
+      toolResult(),
+    ]);
+    assert.deepEqual(
+      handlePreInvocation({ transcriptPath: singleParallelBatch }, { configPath: ws.configPath }),
+      {},
+    );
+
     const fourSilent = ws.writeTranscript([
       userInput('排查卡顿'),
       plannerResponse('我先查播放器代码。'),
       toolResult(),
       ...silentSteps(4),
-      plannerResponse('查完了。', []),
-      userInput('继续'),
     ]);
 
-    // 默认 6 次档：连续 4 次不触发
+    // 默认 6 次档：同轮连续 4 次不触发
     assert.deepEqual(handlePreInvocation({ transcriptPath: fourSilent }, { configPath: ws.configPath }), {});
 
-    // 切换至 4 次敏感档：连续 4 次触发
+    // 切换至 4 次敏感档：同轮连续 4 次立即触发进度提醒
     updateSettings(
       { responsive: { silentThreshold: 4 } },
       { configPath: ws.configPath, rulesPath: ws.rulesPath },
     );
-    assert.deepEqual(handlePreInvocation({ transcriptPath: fourSilent }, { configPath: ws.configPath }), REMINDED);
+    assert.deepEqual(
+      handlePreInvocation({ transcriptPath: fourSilent }, { configPath: ws.configPath }),
+      progressReminded(4),
+    );
 
-    // 切换至 10 次宽松档：连续 6 次不触发，连续 10 次触发
+    // 切换至 10 次宽松档：同轮连续 6 次不触发，连续 10 次立即触发
     updateSettings(
       { responsive: { silentThreshold: 10 } },
       { configPath: ws.configPath, rulesPath: ws.rulesPath },
@@ -129,8 +155,6 @@ test('中途静默阈值档位（4 / 6 / 10）与模块/Hook 开关实时生效'
       plannerResponse('我先查。'),
       toolResult(),
       ...silentSteps(6),
-      plannerResponse('查完了。', []),
-      userInput('继续'),
     ]);
     assert.deepEqual(handlePreInvocation({ transcriptPath: sixSilent }, { configPath: ws.configPath }), {});
 
@@ -139,10 +163,11 @@ test('中途静默阈值档位（4 / 6 / 10）与模块/Hook 开关实时生效'
       plannerResponse('我先查。'),
       toolResult(),
       ...silentSteps(10),
-      plannerResponse('查完了。', []),
-      userInput('继续'),
     ]);
-    assert.deepEqual(handlePreInvocation({ transcriptPath: tenSilent }, { configPath: ws.configPath }), REMINDED);
+    assert.deepEqual(
+      handlePreInvocation({ transcriptPath: tenSilent }, { configPath: ws.configPath }),
+      progressReminded(10),
+    );
 
     // 关闭 Hook 开关或模块总开关后直接放行
     updateSettings(
@@ -161,9 +186,10 @@ test('中途静默阈值档位（4 / 6 / 10）与模块/Hook 开关实时生效'
   }
 });
 
-test('中途有正文汇报打断静默计数、去重、后台任务、子 Agent 与窗口回退均正确', () => {
+test('同轮静默段按汇报或提醒重置、无关系统消息不打断计数、跨窗口回退且不误伤子 Agent 与下一轮轮首', () => {
   const ws = createTempEnv();
   try {
+    // 1. 中途可见正文汇报打断静默计数：5 步 + 汇报 + 5 步不触发；再多 1 步满 6 步触发
     const brokenStreak = ws.writeTranscript([
       userInput('排查卡顿'),
       plannerResponse('先查代码。'),
@@ -172,11 +198,103 @@ test('中途有正文汇报打断静默计数、去重、后台任务、子 Agen
       plannerResponse('定位到音频管线，继续看配置。'),
       toolResult(),
       ...silentSteps(5),
-      plannerResponse('完成。', []),
-      userInput('改一下'),
     ]);
     assert.deepEqual(handlePreInvocation({ transcriptPath: brokenStreak }, { configPath: ws.configPath }), {});
 
+    const secondStreakHit = ws.writeTranscript([
+      userInput('排查卡顿'),
+      plannerResponse('先查代码。'),
+      toolResult(),
+      ...silentSteps(5),
+      plannerResponse('定位到音频管线，继续看配置。'),
+      toolResult(),
+      ...silentSteps(6),
+    ]);
+    assert.deepEqual(
+      handlePreInvocation({ transcriptPath: secondStreakHit }, { configPath: ws.configPath }),
+      progressReminded(6),
+    );
+
+    // 2. 提醒注入后立即归零（防刷屏），模型无视 1 步不重发，再次累计满 6 步才重新提醒
+    const rightAfterReminder = ws.writeTranscript([
+      userInput('排查卡顿'),
+      plannerResponse('先查代码。'),
+      toolResult(),
+      ...silentSteps(6),
+      systemMessage(buildSilentProgressReminder(6)),
+    ]);
+    assert.deepEqual(
+      handlePreInvocation({ transcriptPath: rightAfterReminder }, { configPath: ws.configPath }),
+      {},
+    );
+
+    const ignoredOnce = ws.writeTranscript([
+      userInput('排查卡顿'),
+      plannerResponse('先查代码。'),
+      toolResult(),
+      ...silentSteps(6),
+      systemMessage(buildSilentProgressReminder(6)),
+      ...silentSteps(1),
+    ]);
+    assert.deepEqual(handlePreInvocation({ transcriptPath: ignoredOnce }, { configPath: ws.configPath }), {});
+
+    const ignoredFullStreak = ws.writeTranscript([
+      userInput('排查卡顿'),
+      plannerResponse('先查代码。'),
+      toolResult(),
+      ...silentSteps(6),
+      systemMessage(buildSilentProgressReminder(6)),
+      ...silentSteps(6),
+    ]);
+    assert.deepEqual(
+      handlePreInvocation({ transcriptPath: ignoredFullStreak }, { configPath: ws.configPath }),
+      progressReminded(6),
+    );
+
+    // 3. 夹杂配额/其他系统通知不打断静默计数
+    const withNoiseSysMsg = ws.writeTranscript([
+      userInput('排查卡顿'),
+      plannerResponse('先查代码。'),
+      toolResult(),
+      ...silentSteps(3),
+      systemMessage('[quota] model is low on quota'),
+      ...silentSteps(3),
+    ]);
+    assert.deepEqual(
+      handlePreInvocation({ transcriptPath: withNoiseSysMsg }, { configPath: ws.configPath }),
+      progressReminded(6),
+    );
+
+    // 4. 长排查把本轮 USER_INPUT 挤出尾部窗口时，回退全文件仍能精准触发
+    const longTurnOutsideWindow = ws.writeTranscript([
+      userInput('深度排查'),
+      plannerResponse('我先从入口开始排查。'),
+      { type: 'GENERIC', source: 'MODEL', content: 'x'.repeat(4096) },
+      ...silentSteps(6),
+    ]);
+    assert.deepEqual(
+      handlePreInvocation(
+        { transcriptPath: longTurnOutsideWindow },
+        { configPath: ws.configPath, windowBytes: 1024 },
+      ),
+      progressReminded(6),
+    );
+
+    // 5. 上一轮开场合规且中途静默已在当轮处理，下一轮轮首不再翻中途静默的旧账
+    const nextTurnAfterMidSilent = ws.writeTranscript([
+      userInput('排查卡顿'),
+      plannerResponse('我先查。'),
+      toolResult(),
+      ...silentSteps(6),
+      plannerResponse('查完了。', []),
+      userInput('改一下'),
+    ]);
+    assert.deepEqual(
+      handlePreInvocation({ transcriptPath: nextTurnAfterMidSilent }, { configPath: ws.configPath }),
+      {},
+    );
+
+    // 6. 轮首开场空正文去重、后台任务、子 Agent（即使连续静默 8 步）与轮首窗口回退
     const dedup = ws.writeTranscript([
       ...violatingPrevTurn(),
       userInput('修报错'),
@@ -191,7 +309,7 @@ test('中途有正文汇报打断静默计数、去重、后台任务、子 Agen
     ]);
     assert.deepEqual(handlePreInvocation({ transcriptPath: bgTask }, { configPath: ws.configPath }), {});
 
-    const subagent = ws.writeTranscript([systemMessage('You are a subagent.')]);
+    const subagent = ws.writeTranscript([systemMessage('You are a subagent.'), ...silentSteps(8)]);
     assert.deepEqual(handlePreInvocation({ transcriptPath: subagent }, { configPath: ws.configPath }), {});
 
     const outsideWindow = ws.writeTranscript([

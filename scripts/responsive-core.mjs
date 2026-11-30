@@ -10,6 +10,7 @@ import {
 
 // 注入提醒的标签，同时用来在会话记录里识别本 Hook 注入过的提醒
 const REMINDER_TAG = 'responsive-mode';
+const PROGRESS_REMINDER_TAG = 'responsive-progress';
 const FILE_LINK_REMINDER_TAG = 'responsive-file-links';
 
 const FILE_TOOL_NAMES = new Set(['read_file', 'edit_file', 'write_file']);
@@ -20,10 +21,19 @@ const INLINE_CODE_RE = /`([^`\r\n]+)`/g;
 const FILE_URL_RE = /file:\/\/\/([^)\s#>"']+)/gi;
 const LINE_SUFFIX_RE = /(?:#L\d+(?:-L?\d+)?|:\d+(?:-\d+)?)$/i;
 
-/** @type {string} 上一轮未先回话或长时间静默时注入的纠偏提醒 */
+/** @type {string} 上一轮开场未先回话时在下一轮轮首注入的纠偏提醒 */
 export const REMINDER = `<${REMINDER_TAG}>
 Respond right away to what the user just said before any thinking or tool use, without opening with a generic one-word acknowledgment, and tell them directly what you plan to do next (or let them know first if you need to think). Then continue the work, and whenever you finish a phase or make a key finding, share with the user what you found and what you plan to do next before the next batch of tool calls.
 </${REMINDER_TAG}>`;
+
+/**
+ * 构造同轮中途静默进度提醒，在当前轮连续无正文调用工具达到阈值时立即注入。
+ * @param {number} silentSteps - 当前静默段连续无正文调用工具的 PLANNER_RESPONSE 次数
+ * @returns {string} 注入给模型的系统提醒文本
+ */
+export const buildSilentProgressReminder = (silentSteps) => `<${PROGRESS_REMINDER_TAG}>
+You have run ${silentSteps} consecutive tool-call steps without giving the user any visible progress update. Before your next tool call, briefly share what you have found so far and what you plan to do next, then continue working.
+</${PROGRESS_REMINDER_TAG}>`;
 
 /**
  * 构造同轮文件链接漏加提醒，直接点出刚以纯反引号出现的已知文件名。
@@ -50,22 +60,6 @@ const hasVisibleText = (step) =>
 
 const isSilentToolCall = (step) =>
   !hasVisibleText(step) && Array.isArray(step?.tool_calls) && step.tool_calls.length > 0;
-
-const hasResponsiveViolation = (responses, silentThreshold) => {
-  if (responses.length === 0) return false;
-  if (isSilentToolCall(responses[0])) return true;
-
-  let silentStreak = 0;
-  for (const response of responses) {
-    if (isSilentToolCall(response)) {
-      silentStreak += 1;
-      if (silentStreak >= silentThreshold) return true;
-    } else if (hasVisibleText(response)) {
-      silentStreak = 0;
-    }
-  }
-  return false;
-};
 
 const addKnownPathKeys = (rawPath, keySet) => {
   const normalized = rawPath.trim().replace(/\\/g, '/').replace(/\/+$/g, '');
@@ -165,15 +159,22 @@ const findUnlinkedKnownFiles = (latestResponse, allSteps) => {
 const createEvaluator = (silentThreshold) => (lines, coversWholeFile) => {
   const steps = lines.map(parseStep);
 
-  // 1. 扫描当前用户轮次：区分“轮首未回复”与“轮中已回复”
+  // 1. 扫描当前用户轮次：区分“轮首未回复”与“轮中已回复”，并统计末尾静默段步数
   let latestUserIndex = -1;
   let alreadyRemindedTurn = false;
   let alreadyRemindedLinks = false;
   let latestTurnResponse = null;
+  let trailingSilentCount = 0;
+  let countingTrailingSilent = true;
 
   for (let index = steps.length - 1; index >= 0; index -= 1) {
     const step = steps[index];
     if (!step) continue;
+    if (hasReminderTag(step, PROGRESS_REMINDER_TAG)) {
+      // 上一次同轮进度提醒之后重新累计静默段，避免连续刷屏，同时覆盖超长排查
+      countingTrailingSilent = false;
+      continue;
+    }
     if (hasReminderTag(step, FILE_LINK_REMINDER_TAG)) {
       alreadyRemindedLinks = true;
       continue;
@@ -185,6 +186,13 @@ const createEvaluator = (silentThreshold) => (lines, coversWholeFile) => {
     if (step.type === 'PLANNER_RESPONSE') {
       if (!latestTurnResponse) {
         latestTurnResponse = step;
+      }
+      if (countingTrailingSilent) {
+        if (isSilentToolCall(step)) {
+          trailingSilentCount += 1;
+        } else {
+          countingTrailingSilent = false;
+        }
       }
       continue;
     }
@@ -198,8 +206,12 @@ const createEvaluator = (silentThreshold) => (lines, coversWholeFile) => {
     return coversWholeFile ? null : NEED_FULL_TRANSCRIPT;
   }
 
-  // 2. 轮中分支：仅检查最近刚发出的那一条回复，避免翻同轮更早步骤（如 ask_question 前）的旧账
+  // 2. 轮中分支：末尾连续静默达阈值时立即提醒汇报进展；
+  //    否则仅检查最近刚发出的那一条回复是否存在已知文件漏链（避免翻更早步骤的旧账）
   if (latestTurnResponse) {
+    if (trailingSilentCount >= silentThreshold) {
+      return buildSilentProgressReminder(trailingSilentCount);
+    }
     if (alreadyRemindedLinks) return null;
     const { matched, hasCandidates } = findUnlinkedKnownFiles(latestTurnResponse, steps);
     if (matched.length > 0) {
@@ -212,11 +224,11 @@ const createEvaluator = (silentThreshold) => (lines, coversWholeFile) => {
     return null;
   }
 
-  // 3. 轮首分支：本轮已提醒过直接放行，否则检查上一轮开场空正文或中途连续静默
+  // 3. 轮首分支：本轮已提醒过直接放行，否则检查上一轮是否开场空正文调用工具
   if (alreadyRemindedTurn) return null;
 
   let prevUserIndex = -1;
-  const prevTurnResponses = [];
+  let prevTurnFirstResponse = null;
   for (let index = latestUserIndex - 1; index >= 0; index -= 1) {
     const step = steps[index];
     if (!step) continue;
@@ -225,15 +237,14 @@ const createEvaluator = (silentThreshold) => (lines, coversWholeFile) => {
       break;
     }
     if (step.type === 'PLANNER_RESPONSE') {
-      prevTurnResponses.push(step);
+      prevTurnFirstResponse = step;
     }
   }
   if (prevUserIndex === -1) {
     return coversWholeFile ? null : NEED_FULL_TRANSCRIPT;
   }
 
-  prevTurnResponses.reverse();
-  return hasResponsiveViolation(prevTurnResponses, silentThreshold) ? REMINDER : null;
+  return isSilentToolCall(prevTurnFirstResponse) ? REMINDER : null;
 };
 
 const resolveResponsiveConfig = (options) => {
@@ -245,8 +256,9 @@ const resolveResponsiveConfig = (options) => {
 
 /**
  * 处理 responsive-mode 的 PreInvocation 事件：模块或 Hook 开关关闭时直接放行；
- * 轮首检查上一轮是否开场空正文或中途连续静默达阈值，轮中检查是否把已知工作区文件
- * 写成纯反引号而非可点击链接，违规时注入对应纠偏提醒（每类每轮最多一次）。
+ * 轮中在当前静默段连续无正文调用工具达阈值时立即注入进度汇报提醒（汇报或提醒后重置计数），
+ * 或在最近可见回复把已知工作区文件写成纯反引号时注入链接提醒（每轮最多一次）；
+ * 轮首检查上一轮是否开场空正文调用工具，违规时注入开场纠偏提醒（每轮最多一次）。
  * @param {Record<string, unknown>} payload - Antigravity 通过 stdin 传入的 PreInvocation JSON
  * @param {{ windowBytes?: number, configPath?: string, config?: { enabled?: boolean, hookEnabled?: boolean, silentThreshold?: number } }} [options] - 可选覆盖项
  * @returns {{ injectSteps?: Array<{ systemMessage: { systemMessage: string } }> }} PreInvocation 响应对象

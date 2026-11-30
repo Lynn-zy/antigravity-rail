@@ -128,7 +128,8 @@ Prevents single `write_file` or full-file `edit_file` calls from streaming 1,000
 Stops the agent from firing tools silently at the start of a turn or disappearing behind collapsed "Exploring" streaks, and keeps workspace file mentions clickable.
 
 - The first user message is never interrupted; compliant turns pass through silently.
-- **Next-turn rhythm check**: `PreInvocation` reads the previous turn in `transcript.jsonl`. If the agent ran tools with no opening text, or hit consecutive silent tool calls at the selected preset (`4 · Sensitive` / **`6 · Standard (default)`** / `10 · Relaxed`), it injects `<responsive-mode>` once.
+- **Same-turn silent streak check**: Mid-turn, if consecutive silent tool-calling `PLANNER_RESPONSE` steps reach the selected preset (`4 · Sensitive` / **`6 · Standard (default)`** / `10 · Relaxed`), `PreInvocation` immediately injects `<responsive-progress>` before the next model call. The counter resets after any visible progress update or reminder so long investigations stay covered without spamming.
+- **Next-turn opener check**: At the start of a new turn, `PreInvocation` checks whether the previous turn fired tools with no opening text and injects `<responsive-mode>` once if so.
 - **Same-turn file-link check**: Mid-turn, if the latest visible reply cites known workspace files (from prior `read_file` / `edit_file` / `write_file` calls or `file:///` links in the session) in plain backticks instead of `[filename](file:///...)`, it injects `<responsive-file-links>` once per turn.
 - Subagent sessions and background task events are skipped.
 
@@ -217,7 +218,7 @@ node -e "import('./scripts/config.mjs').then(m => m.syncRulesFromSettings())"
 │   ├── transcript.mjs              # Tail-window transcript reader and fail-open Hook CLI wrapper
 │   ├── write-guard-core.mjs        # PostToolUse size checks and pending reminder queue
 │   ├── write-guard-hook.mjs        # write-guard Hook entrypoint
-│   ├── responsive-core.mjs         # Next-turn rhythm checks and same-turn file-link checks
+│   ├── responsive-core.mjs         # Same-turn silent-streak/file-link checks and next-turn opener check
 │   ├── responsive-hook.mjs         # responsive-mode Hook entrypoint
 │   ├── tool-locale-core.mjs        # 9-script non-Latin detection and same-turn summary checks
 │   ├── tool-locale-hook.mjs        # tool-locale Hook entrypoint

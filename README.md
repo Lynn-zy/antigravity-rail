@@ -128,7 +128,8 @@ bash ./scripts/install.sh --uninstall
 避免 Agent 接到任务不回话就直接调工具、中途连续静默被折叠成 Exploring，以及提及工作区文件时漏加可点击链接。
 
 - 会话首条用户消息不注入 Hook，遵守规则的多轮对话直接放行。
-- **轮首节奏检测**：新一轮开始时，`PreInvocation` 检查 `transcript.jsonl` 中的上一轮记录。如果上一轮开场无正文就直接调工具，或中途连续静默调工具达到设定档位（`4 次 · 敏感档` / **`6 次 · 标准档（默认）`** / `10 次 · 宽松档`），则注入一次 `<responsive-mode>` 提醒。
+- **同轮静默进度检测**：同一轮排查或执行中，如果模型连续无正文调用工具（`PLANNER_RESPONSE`）达到设定档位（`4 次 · 敏感档` / **`6 次 · 标准档（默认）`** / `10 次 · 宽松档`），下一次调用前立即注入 `<responsive-progress>` 提醒先汇报进展；汇报或提醒后重新计数，覆盖超长任务同时避免连续刷屏。
+- **轮首开场检测**：新一轮开始时，`PreInvocation` 检查上一轮是否开场无正文就直接调工具，违规时注入一次 `<responsive-mode>` 提醒。
 - **轮中文件链接检测**：同一轮中途，如果最新可见回复把已知工作区文件写成了纯反引号而非 `[filename](file:///...)`，下一次调用前注入一次 `<responsive-file-links>` 提醒。已知文件来自本会话此前的 `read_file` / `edit_file` / `write_file` 参数或已出现的 `file:///` 链接。
 - 自动跳过子 Agent 会话和后台任务事件。
 
@@ -217,7 +218,7 @@ node -e "import('./scripts/config.mjs').then(m => m.syncRulesFromSettings())"
 │   ├── transcript.mjs              # 公共会话记录窗口读取与 fail-open Hook CLI 入口
 │   ├── write-guard-core.mjs        # 分段写入落盘检测与事后提醒排队逻辑
 │   ├── write-guard-hook.mjs        # write-guard Hook 入口
-│   ├── responsive-core.mjs         # 轮首空开场/连续静默检测与轮中文件链接纠偏
+│   ├── responsive-core.mjs         # 同轮连续静默进度/文件链接纠偏与轮首空开场检测
 │   ├── responsive-hook.mjs         # responsive-mode Hook 入口
 │   ├── tool-locale-core.mjs        # 9 种非拉丁脚本自动识别与同轮摘要纠偏
 │   ├── tool-locale-hook.mjs        # tool-locale Hook 入口
