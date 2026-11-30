@@ -6,7 +6,7 @@
 
 **让 Antigravity 不再静默干活 20 分钟、单次狂写上千行，也不再把工具摘要回退成纯英文。**
 
-零第三方依赖的 [Antigravity](https://antigravity.google) 行为护栏插件，在同一个侧边栏面板中管理动态 `AGENTS.md` 常驻规则与非阻断 Hook。
+零第三方依赖、零 CDP 注入的 [Antigravity](https://antigravity.google) 行为护栏插件。仅通过官方 `rules`、`hooks` 与 `sidecar` 公开契约运行，不篡改客户端内置系统提示词或请求参数，在一个侧边栏面板中管理动态 `AGENTS.md` 常驻规则与非阻断 Hook。
 
 [![版本](https://img.shields.io/badge/version-3.0.0-2563EB?style=flat-square)](./CHANGELOG.md)
 [![最近提交](https://img.shields.io/github/last-commit/Lynn-zy/antigravity-rail?style=flat-square&color=059669)](https://github.com/Lynn-zy/antigravity-rail/commits/main)
@@ -50,7 +50,8 @@ Antigravity Rail 把动态生成的 `rules/AGENTS.md`、三个 `fail-open` 运�
 | :--- | :--- | :--- |
 | 长对话偏航纠偏 | 只能靠人工打断 | 仅在检测到违规时注入一次定向提醒，正常轮次静默放行 |
 | 开关与档位调整 | 手工编辑 Markdown | 在侧边栏实时切换模块开关、Hook 开关与阈值档位 |
-| 运行开销与侵入性 | 纯文本 | 纯 Node.js ESM（>= 20），0 个 npm 依赖，不改动宿主 `config.json` |
+| 运行开销 | 纯文本 | 纯 Node.js ESM（>= 20），0 个 npm 依赖，正常轮次 Hook 零额外上下文注入 |
+| 宿主侵入与条款边界 | 无宿主侵入 | 零 CDP 注入，不改动宿主 `config.json`、二进制、内置系统提示词或请求参数，严守官方扩展契约（规避 ToS 灰区） |
 
 **什么时候不需要安装**：如果你只用英文做短对话，且很少让模型单次写入超过 500 行的文件，直接在个人 `AGENTS.md` 里写几条静态规则就够了。
 
@@ -177,8 +178,10 @@ flowchart LR
 
 - **不阻断写入**：超限写入始终允许完整落盘，只在下一轮注入一次事后提醒，不丢弃已生成内容。
 - **全程 fail-open**：任何 Hook 遇到非法 stdin、损坏 JSON、缺失 `transcript.jsonl` 或磁盘读写异常时，一律输出 `{}` 放行。
-- **单一配置源**：三模块档位、默认开关和 `rules/AGENTS.md` 模板集中在 [`scripts/config.mjs`](./scripts/config.mjs)。面板改动原子写入 `config/settings.json` 并同步重渲染 `rules/AGENTS.md`。
-- **目录自包含**：配置、待提醒队列、PID 文件和事件日志都留在插件目录内，不改动宿主二进制文件或 `config.json`。
+- **零 CDP 注入**：不要求开启 `--remote-debugging-port`，不改写桌面快捷方式、启动器或客户端二进制，也不强杀重启宿主或向渲染进程注入脚本。
+- **不篡改原生提示词与请求**：不拦截客户端发往服务端的请求载荷，也不修改内置系统提示词或内部规划器配置，只通过官方 `rules/AGENTS.md` 与 `PreInvocation` 的 `systemMessage` 施加约束。
+- **严守官方扩展契约**：仅使用 Antigravity 公开支持的 `rules`、`hooks` 与 `sidecar` 能力，不做账号轮换、配额轮询或客户端限制绕过，规避服务条款（ToS）灰区。
+- **单一配置源与目录自包含**：三模块档位、默认开关和 `rules/AGENTS.md` 模板集中在 [`scripts/config.mjs`](./scripts/config.mjs)。面板改动原子写入 `config/settings.json` 并同步重渲染 `rules/AGENTS.md`，待提醒队列、PID 文件和事件日志也全部留在插件目录内，不改动宿主 `config.json`。
 
 ## 本地开发与项目状态
 

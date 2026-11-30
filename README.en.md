@@ -6,7 +6,7 @@
 
 **Stop Antigravity from going silent for 20 minutes, dumping 1,000-line writes, or reverting to English tool labels.**
 
-Zero-dependency behavioral guardrails for [Antigravity](https://antigravity.google) — dynamic `AGENTS.md` rules paired with fail-open Hooks and one live side-pane UI.
+Zero-dependency, zero-CDP-injection behavioral guardrails for [Antigravity](https://antigravity.google). Built strictly on the official `rules`, `hooks`, and `sidecar` extension surface without modifying built-in system prompts or request payloads, pairing dynamic `AGENTS.md` rules with fail-open Hooks and one live side-pane UI.
 
 [![Version](https://img.shields.io/badge/version-3.0.0-2563EB?style=flat-square)](./CHANGELOG.md)
 [![Last Commit](https://img.shields.io/github/last-commit/Lynn-zy/antigravity-rail?style=flat-square&color=059669)](https://github.com/Lynn-zy/antigravity-rail/commits/main)
@@ -50,7 +50,8 @@ Antigravity Rail pairs dynamically rendered `rules/AGENTS.md` with three lightwe
 | :--- | :--- | :--- |
 | Mid-conversation drift correction | None until you interrupt | Injects one targeted Hook reminder only when a violation happens |
 | Changing thresholds or toggling rules | Edit Markdown manually | Flip modules, Hooks, and presets live in the side pane |
-| Runtime footprint | Text only | Pure Node.js ESM (`>= 20`), 0 npm dependencies, never modifies `config.json` |
+| Runtime footprint | Text only | Pure Node.js ESM (`>= 20`), 0 npm dependencies, zero extra Hook tokens on compliant turns |
+| Host intrusion & ToS boundary | None | Zero CDP injection; never modifies binaries, `config.json`, built-in system prompts, or request payloads, staying within official extension contracts |
 
 **When you don't need it:** If you work exclusively in English on short single-turn prompts and rarely write files over 500 lines, a few static lines in your own `AGENTS.md` are enough.
 
@@ -177,8 +178,10 @@ flowchart LR
 
 - **Never blocks disk writes**: Oversize writes always complete; reminders arrive after the write on the next turn.
 - **Fail-open everywhere**: Malformed stdin, corrupted JSON, missing `transcript.jsonl`, or disk errors return `{}` so Antigravity continues normally.
-- **Single source of truth**: All thresholds, defaults, and `rules/AGENTS.md` templates live in [`scripts/config.mjs`](./scripts/config.mjs). Side-pane edits write atomically to `config/settings.json` and sync `rules/AGENTS.md`.
-- **Self-contained footprint**: Settings, pending queues, PID file, and event logs stay inside the plugin directory without touching host binaries or `config.json`.
+- **Zero CDP injection**: Never requires `--remote-debugging-port`, never patches desktop shortcuts, launchers, or host binaries, and never force-restarts the host or injects scripts into the renderer process.
+- **No tampering with native prompts or requests**: Never intercepts client-to-server request payloads, built-in system prompts, or internal planner configs. Guardrails apply solely through official `rules/AGENTS.md` and `PreInvocation` `systemMessage` steps.
+- **Strict official extension boundary**: Uses only Antigravity's documented `rules`, `hooks`, and `sidecar` APIs. No account switching, quota polling, or client-restriction bypasses, steering clear of Terms of Service gray areas.
+- **Single source of truth & self-contained footprint**: All thresholds, defaults, and `rules/AGENTS.md` templates live in [`scripts/config.mjs`](./scripts/config.mjs). Side-pane edits write atomically to `config/settings.json` and sync `rules/AGENTS.md`, while pending queues, PID files, and event logs stay inside the plugin directory without touching host `config.json`.
 
 ## Development & Status
 
