@@ -56,25 +56,25 @@ export const DEFAULT_WRITE_PRESET_ID = '500';
  * 响应汇报中途静默阈值三档预设。
  */
 export const RESPONSIVE_PRESETS = Object.freeze({
-  2: Object.freeze({
-    threshold: 2,
-    label: '2 calls · Sensitive',
-    summary: 'Triggers after 2 consecutive silent tool-calling steps to restore visibility quickly',
-  }),
   3: Object.freeze({
     threshold: 3,
-    label: '3 calls · Standard',
-    summary: 'Balanced default allowing a short read/search burst before reminding',
+    label: '3 calls · Sensitive',
+    summary: 'Triggers after 3 consecutive silent tool-calling steps to restore visibility faster',
   }),
   5: Object.freeze({
     threshold: 5,
-    label: '5 calls · Relaxed',
+    label: '5 calls · Standard',
+    summary: 'Balanced default allowing a focused read/search phase before reminding',
+  }),
+  7: Object.freeze({
+    threshold: 7,
+    label: '7 calls · Relaxed',
     summary: 'Suited for deep investigations or large refactors with fewer interruptions',
   }),
 });
 
-export const RESPONSIVE_PRESET_ORDER = Object.freeze([2, 3, 5]);
-export const DEFAULT_RESPONSIVE_THRESHOLD = 3;
+export const RESPONSIVE_PRESET_ORDER = Object.freeze([3, 5, 7]);
+export const DEFAULT_RESPONSIVE_THRESHOLD = 5;
 
 export const DEFAULT_SETTINGS = Object.freeze({
   writeGuard: Object.freeze({

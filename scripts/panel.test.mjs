@@ -47,16 +47,16 @@ test('buildPanelState exposes all three modules, preset orders, and version', ()
     );
     assert.equal(state.settings.writeGuard.enabled, true);
     assert.equal(state.settings.writeGuard.presetId, '500');
-    assert.equal(state.settings.responsive.silentThreshold, 3);
+    assert.equal(state.settings.responsive.silentThreshold, 5);
     assert.equal(state.settings.toolLocale.hookEnabled, true);
 
-    // 历史遗留档位（如旧版 6 次）读取时平滑回退至新默认值 3
+    // 历史遗留档位（如旧版 2 或 6 次）读取时平滑回退至新默认值 5
     fs.writeFileSync(
       ws.configPath,
-      JSON.stringify({ responsive: { enabled: true, silentThreshold: 6, hookEnabled: true } }),
+      JSON.stringify({ responsive: { enabled: true, silentThreshold: 2, hookEnabled: true } }),
       'utf8',
     );
-    assert.equal(readSettings({ configPath: ws.configPath }).responsive.silentThreshold, 3);
+    assert.equal(readSettings({ configPath: ws.configPath }).responsive.silentThreshold, 5);
   } finally {
     ws.cleanup();
   }
@@ -69,7 +69,7 @@ test('handleUpdateSettings validates input, syncs AGENTS.md sections, and skips 
     assert.equal(handleUpdateSettings({}, opts).ok, false);
     assert.equal(handleUpdateSettings({ unknown: {} }, opts).ok, false);
     assert.equal(handleUpdateSettings({ writeGuard: { presetId: '999' } }, opts).ok, false);
-    assert.equal(handleUpdateSettings({ responsive: { silentThreshold: 7 } }, opts).ok, false);
+    assert.equal(handleUpdateSettings({ responsive: { silentThreshold: 6 } }, opts).ok, false);
     assert.equal(handleUpdateSettings({ toolLocale: { enabled: 'yes' } }, opts).ok, false);
 
     // 1. 切换分段写入为 300 档，关闭响应汇报模块，关闭摘要中文 Hook

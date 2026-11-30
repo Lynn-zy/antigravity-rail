@@ -79,7 +79,7 @@ bash ./scripts/install.sh
 
 ```text
 [antigravity-rail] 安装/更新完成：.../.gemini/config/plugins/antigravity-rail
-[antigravity-rail] 当前状态：3/3 模块已启用（写入 500 行档 / 静默 3 次档）
+[antigravity-rail] 当前状态：3/3 模块已启用（写入 500 行档 / 静默 5 次档）
 ```
 
 随后在 Antigravity 侧边栏中打开 **Antigravity Rail** 面板即可确认生效（首次安装若未立即出现，重载 Antigravity 即可）。安装脚本将运行时文件复制到 `~/.gemini/config/plugins/antigravity-rail`，不改动 Antigravity 的 `config.json`。再次运行脚本升级时，会清理旧 `.mjs` 残留，保留 `config/settings.json` 中的设置，按当前设置重渲染 `rules/AGENTS.md`，并通过 `config/sidecar.pid` 自动重启运行中的侧边栏 Sidecar。
@@ -128,7 +128,7 @@ bash ./scripts/install.sh --uninstall
 避免 Agent 接到任务不回话就直接调工具、中途连续静默被折叠成 Exploring，以及提及工作区文件时漏加可点击链接。
 
 - 会话首条用户消息不注入 Hook，遵守规则的多轮对话直接放行。
-- **同轮静默进度检测**：同一轮排查或执行中，如果模型连续无正文调用工具（`PLANNER_RESPONSE`）达到设定档位（`2 次 · 敏感档` / **`3 次 · 标准档（默认）`** / `5 次 · 宽松档`），下一次调用前立即注入 `<responsive-progress>` 提醒先汇报进展；汇报或提醒后重新计数，覆盖超长任务同时避免连续刷屏。
+- **同轮静默进度检测**：同一轮排查或执行中，如果模型连续无正文调用工具（`PLANNER_RESPONSE`）达到设定档位（`3 次 · 敏感档` / **`5 次 · 标准档（默认）`** / `7 次 · 宽松档`），下一次调用前立即注入 `<responsive-progress>` 提醒先汇报进展；汇报或提醒后重新计数，覆盖超长任务同时避免连续刷屏。
 - **轮首开场检测**：新一轮开始时，`PreInvocation` 检查上一轮是否开场无正文就直接调工具，违规时注入一次 `<responsive-mode>` 提醒。
 - **轮中文件链接检测**：同一轮中途，如果最新可见回复把已知工作区文件写成了纯反引号而非 `[filename](file:///...)`，下一次调用前注入一次 `<responsive-file-links>` 提醒。已知文件来自本会话此前的 `read_file` / `edit_file` / `write_file` 参数或已出现的 `file:///` 链接。
 - 自动跳过子 Agent 会话和后台任务事件。
