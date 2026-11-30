@@ -181,7 +181,7 @@ flowchart LR
 - **全程 fail-open**：任何 Hook 遇到非法 stdin、损坏 JSON、缺失 `transcript.jsonl` 或磁盘读写异常时，一律输出 `{}` 放行。
 - **零 CDP 注入**：不要求开启 `--remote-debugging-port`，不改写桌面快捷方式、启动器或客户端二进制，也不强杀重启宿主或向渲染进程注入脚本。
 - **不篡改原生提示词与请求**：不拦截客户端发往服务端的请求载荷，也不修改内置系统提示词或内部规划器配置，只通过官方 `rules/AGENTS.md` 与 `PreInvocation` 的 `systemMessage` 施加约束。
-- **严守官方扩展契约**：仅使用 Antigravity 公开支持的 `rules`、`hooks` 与 `sidecar` 能力，不做账号轮换、配额轮询或客户端限制绕过，规避服务条款（ToS）灰区。
+- **严守官方扩展契约**：仅使用 Antigravity 公开支持的 `rules`、`hooks` 与 `sidecar` 能力，不做客户端限制绕过。
 - **单一配置源与目录自包含**：三模块档位、默认开关和 `rules/AGENTS.md` 模板集中在 [`scripts/config.mjs`](./scripts/config.mjs)。面板改动原子写入 `config/settings.json` 并同步重渲染 `rules/AGENTS.md`，待提醒队列、PID 文件和事件日志也全部留在插件目录内，不改动宿主 `config.json`。
 
 ## 本地开发与项目状态
