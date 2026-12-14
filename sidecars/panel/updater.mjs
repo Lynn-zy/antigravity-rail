@@ -630,6 +630,7 @@ export class PluginUpdater {
   #snapshot() {
     return {
       ...this.state,
+      planExpiresAt: this.plan ? this.plan.createdAt + this.planTtlMs : null,
       download: this.state.download ? { ...this.state.download } : null,
     };
   }

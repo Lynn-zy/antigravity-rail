@@ -248,6 +248,7 @@ test('PluginUpdater end-to-end check, install, config preservation, and reload f
     assert.equal(checked.status, 'available');
     assert.equal(checked.currentVersion, '1.2.0');
     assert.equal(checked.latestVersion, '3.1.0');
+    assert.equal(checked.planExpiresAt, clock + 15 * 60_000);
     assert.equal(checkCalls, 1);
 
     // 15 秒冷却期内重复 check 应复用缓存结果，不发重复网络请求

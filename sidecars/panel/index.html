@@ -141,6 +141,31 @@
       cursor: default;
     }
 
+    .update-btn {
+      position: relative;
+    }
+
+    .update-btn.has-update {
+      color: var(--wg-fg);
+      border-color: color-mix(in srgb, var(--wg-accent) 55%, var(--wg-border));
+    }
+
+    .update-badge-dot {
+      position: absolute;
+      top: -2px;
+      right: -2px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--wg-err);
+      box-shadow: 0 0 0 1.5px var(--wg-bg);
+      pointer-events: none;
+    }
+
+    .update-badge-dot[hidden] {
+      display: none;
+    }
+
     .subtitle {
       margin: 0 0 8px;
       font-size: 12px;
@@ -1168,7 +1193,10 @@
       <div class="title-group">
         <span class="title">Antigravity Rail</span>
         <button id="versionTag" type="button" class="version-tag" data-i18n-title="versionTooltip" title="View changelog">v—</button>
-        <button id="checkUpdateBtn" type="button" class="ghost-btn" data-i18n="checkUpdate">Check Updates</button>
+        <button id="checkUpdateBtn" type="button" class="ghost-btn update-btn">
+          <span data-i18n="checkUpdate">Check Updates</span>
+          <span id="updateBadgeDot" class="update-badge-dot" hidden aria-hidden="true"></span>
+        </button>
         <button id="langToggleBtn" type="button" class="ghost-btn" data-i18n="langSwitch" data-i18n-title="langSwitchTooltip" title="Switch language">中文</button>
       </div>
       <span id="activeBadge" class="badge" data-i18n="loading">Loading…</span>
@@ -1375,6 +1403,7 @@
           locale: 'zh-CN',
           versionTooltip: '查看变更日志',
           checkUpdate: '检查更新',
+          updateBadgeTooltip: (version) => `发现新版本 v${version}，点击查看`,
           langSwitch: 'EN',
           langSwitchTooltip: 'Switch to English',
           loading: '加载中…',
@@ -1507,6 +1536,7 @@
           locale: 'en-US',
           versionTooltip: 'View changelog',
           checkUpdate: 'Updates',
+          updateBadgeTooltip: (version) => `Update available: v${version}`,
           langSwitch: '中文',
           langSwitchTooltip: '切换为中文界面',
           loading: 'Loading…',
@@ -1649,6 +1679,7 @@
       const versionTagEl = document.getElementById('versionTag');
       const badgeEl = document.getElementById('activeBadge');
       const checkUpdateBtn = document.getElementById('checkUpdateBtn');
+      const updateBadgeDot = document.getElementById('updateBadgeDot');
       const langToggleBtn = document.getElementById('langToggleBtn');
       const applyBarEl = document.getElementById('applyBar');
       const applyBarTextEl = document.getElementById('applyBarText');
@@ -2531,8 +2562,14 @@
       const changelogContentEl = document.getElementById('changelogContent');
       const changelogVersionHintEl = document.getElementById('changelogVersionHint');
 
+      const UPDATE_POLL_MS = 600;
+      const MAX_SILENT_UPDATE_POLLS = 80;
+      const PLAN_EXPIRY_BUFFER_MS = 5000;
+
       let updateState = { status: 'idle' };
       let updatePollTimer = null;
+      let updatePollInFlight = false;
+      let silentUpdatePollAttempts = 0;
       let reloadPollTimer = null;
       let reloadCountdownTimer = null;
       let reloadCountdownLeft = 0;
@@ -2547,7 +2584,27 @@
           clearInterval(updatePollTimer);
           updatePollTimer = null;
         }
+        silentUpdatePollAttempts = 0;
       };
+
+      const syncUpdateBadge = () => {
+        const hasUpdate = updateState.status === 'available' && Boolean(updateState.latestVersion);
+        updateBadgeDot.hidden = !hasUpdate;
+        checkUpdateBtn.classList.toggle('has-update', hasUpdate);
+        if (hasUpdate) {
+          const tooltip = dict().updateBadgeTooltip(updateState.latestVersion);
+          checkUpdateBtn.title = tooltip;
+          checkUpdateBtn.setAttribute('aria-label', tooltip);
+        } else {
+          checkUpdateBtn.title = '';
+          checkUpdateBtn.removeAttribute('aria-label');
+        }
+      };
+
+      const isCachedPlanFresh = (state) =>
+        state.status === 'available' &&
+        typeof state.planExpiresAt === 'number' &&
+        Date.now() < state.planExpiresAt - PLAN_EXPIRY_BUFFER_MS;
 
       const stopReloadCountdown = () => {
         if (reloadCountdownTimer !== null) {
@@ -2649,6 +2706,7 @@
       const renderUpdateState = (state) => {
         const d = dict();
         updateState = state || { status: 'idle' };
+        syncUpdateBadge();
         const st = updateState.status;
         const locked = isUpdateLocked();
         const isCompactSuccess = st === 'installed' || st === 'reloading';
@@ -2743,10 +2801,8 @@
         updateActionBtn.disabled = locked;
 
         if (st === 'checking' || st === 'installing') {
-          if (updatePollTimer === null && updateDialog.open) {
-            updatePollTimer = setInterval(() => {
-              requestUpdate({ action: 'status' });
-            }, 600);
+          if (updateDialog.open) {
+            ensureUpdatePoll();
           }
         } else {
           stopUpdatePoll();
@@ -2763,32 +2819,106 @@
         }
       };
 
+      const applyUpdateState = (state) => {
+        updateState = state || { status: 'idle' };
+        if (updateDialog.open) {
+          renderUpdateState(updateState);
+          return;
+        }
+        syncUpdateBadge();
+        if (updateState.status === 'checking') {
+          ensureUpdatePoll();
+        } else {
+          stopUpdatePoll();
+        }
+      };
+
+      const pollUpdateStatus = async () => {
+        if (updatePollInFlight) return;
+        if (updateDialog.open) {
+          silentUpdatePollAttempts = 0;
+        } else {
+          silentUpdatePollAttempts += 1;
+          if (
+            silentUpdatePollAttempts > MAX_SILENT_UPDATE_POLLS ||
+            updateState.status !== 'checking'
+          ) {
+            stopUpdatePoll();
+            return;
+          }
+        }
+
+        updatePollInFlight = true;
+        try {
+          const state = await postJson('/api/update', { action: 'status' });
+          applyUpdateState(state);
+        } catch (err) {
+          if (updateDialog.open) {
+            handleUpdateRequestError(err);
+          } else {
+            stopUpdatePoll();
+          }
+        } finally {
+          updatePollInFlight = false;
+        }
+      };
+
+      const ensureUpdatePoll = () => {
+        if (updatePollTimer !== null) return;
+        silentUpdatePollAttempts = 0;
+        updatePollTimer = setInterval(pollUpdateStatus, UPDATE_POLL_MS);
+      };
+
+      const handleUpdateRequestError = (err) => {
+        // 文件替换阶段宿主可能已主动重启 Sidecar，切入探活刷新而不误报失败
+        if (
+          updateState.status === 'installing' &&
+          (updateState.phase === 'install' || updateState.phase === 'complete')
+        ) {
+          triggerReload();
+          return;
+        }
+        stopUpdatePoll();
+        renderUpdateState({
+          ...updateState,
+          status: 'error',
+          phase: 'request',
+          error: err.message,
+        });
+      };
+
       const requestUpdate = async (payload) => {
         try {
           const state = await postJson('/api/update', payload);
-          renderUpdateState(state);
+          applyUpdateState(state);
         } catch (err) {
-          // 文件替换阶段宿主可能已主动重启 Sidecar，切入探活刷新而不误报失败
-          if (
-            updateState.status === 'installing' &&
-            (updateState.phase === 'install' || updateState.phase === 'complete')
-          ) {
-            triggerReload();
-            return;
+          handleUpdateRequestError(err);
+        }
+      };
+
+      const autoCheckUpdates = async () => {
+        try {
+          let state = await postJson('/api/update', { action: 'status' });
+          if (updateDialog.open) return;
+          applyUpdateState(state);
+
+          if (updateState.status === 'idle') {
+            state = await postJson('/api/update', { action: 'check' });
+            if (updateDialog.open) return;
+            applyUpdateState(state);
           }
-          stopUpdatePoll();
-          renderUpdateState({
-            ...updateState,
-            status: 'error',
-            phase: 'request',
-            error: err.message,
-          });
+        } catch {
+          // 自动检查失败静默跳过，避免打扰用户
         }
       };
 
       const openUpdateDialog = () => {
         if (!updateDialog.open) {
           updateDialog.showModal();
+        }
+        if (isCachedPlanFresh(updateState) || isUpdateLocked()) {
+          renderUpdateState(updateState);
+          return;
         }
         renderUpdateState({
           ...updateState,
@@ -2853,6 +2983,8 @@
         }
         if (updateDialog.open) {
           renderUpdateState(updateState);
+        } else {
+          syncUpdateBadge();
         }
       };
 
@@ -2891,7 +3023,9 @@
       updateCloseIcon.addEventListener('click', closeUpdateDialog);
       updateCancelBtn.addEventListener('click', closeUpdateDialog);
       updateDialog.addEventListener('close', () => {
-        stopUpdatePoll();
+        if (updateState.status !== 'checking') {
+          stopUpdatePoll();
+        }
         stopReloadCountdown();
       });
       updateDialog.addEventListener('cancel', (event) => {
@@ -2936,6 +3070,7 @@
 
       applyStaticTranslations();
       loadState();
+      autoCheckUpdates();
     })();
   </script>
 </body>

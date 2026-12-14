@@ -244,6 +244,8 @@ const createFakeElement = (tagName, id = '') => {
     hidden: false,
     disabled: false,
     open: false,
+    title: '',
+    style: {},
     dataset: {},
     children: [],
     set innerHTML(val) {
@@ -262,6 +264,16 @@ const createFakeElement = (tagName, id = '') => {
     },
     getAttribute(name) {
       return attrs.has(name) ? attrs.get(name) : null;
+    },
+    removeAttribute(name) {
+      attrs.delete(name);
+    },
+    showModal() {
+      this.open = true;
+    },
+    close() {
+      this.open = false;
+      this.dispatch('close');
     },
     addEventListener(type, fn) {
       if (!listeners.has(type)) listeners.set(type, []);
@@ -296,7 +308,12 @@ const createFakeElement = (tagName, id = '') => {
   return el;
 };
 
-const mountPanelScript = async ({ serverOptions, storageMap = new Map(), failNextPost = false }) => {
+const mountPanelScript = async ({
+  serverOptions,
+  storageMap = new Map(),
+  failNextPost = false,
+  updateHandler = null,
+}) => {
   const html = fs.readFileSync(PANEL_HTML_PATH, 'utf8');
   const scriptMatches = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
   assert.ok(scriptMatches.length >= 1, 'Expected inline <script> in panel index.html');
@@ -349,6 +366,10 @@ const mountPanelScript = async ({ serverOptions, storageMap = new Map(), failNex
       const res = handleResetStats(serverOptions);
       return { ok: true, status: 200, json: async () => res.state };
     }
+    if (url === '/api/update' && method === 'POST') {
+      const payload = updateHandler ? await updateHandler(body) : { status: 'current' };
+      return { ok: true, status: 200, json: async () => payload };
+    }
     throw new Error(`Unexpected request: ${method} ${url}`);
   };
 
@@ -358,7 +379,8 @@ const mountPanelScript = async ({ serverOptions, storageMap = new Map(), failNex
     removeItem: (key) => storageMap.delete(key),
   };
 
-  const intervals = [];
+  const intervals = new Map();
+  let nextIntervalId = 1;
 
   const documentObj = {
     documentElement: { lang: 'en' },
@@ -385,10 +407,14 @@ const mountPanelScript = async ({ serverOptions, storageMap = new Map(), failNex
     setTimeout: () => 1,
     clearTimeout: () => {},
     setInterval: (fn) => {
-      intervals.push(fn);
-      return intervals.length;
+      const id = nextIntervalId;
+      nextIntervalId += 1;
+      intervals.set(id, fn);
+      return id;
     },
-    clearInterval: () => {},
+    clearInterval: (id) => {
+      intervals.delete(id);
+    },
     console,
     Date,
     JSON,
@@ -406,6 +432,10 @@ const mountPanelScript = async ({ serverOptions, storageMap = new Map(), failNex
 
   vm.runInNewContext(scriptCode, sandbox);
   await new Promise((resolve) => setImmediate(resolve));
+
+  const triggerPollTick = () => {
+    for (const fn of [...intervals.values()]) fn();
+  };
 
   return {
     getEl,
@@ -425,11 +455,9 @@ const mountPanelScript = async ({ serverOptions, storageMap = new Map(), failNex
       }
       await new Promise((resolve) => setImmediate(resolve));
     },
-    triggerPollTick: () => {
-      for (const fn of intervals) fn();
-    },
+    triggerPollTick,
     runPollTick: async () => {
-      for (const fn of intervals) fn();
+      triggerPollTick();
       await new Promise((resolve) => setImmediate(resolve));
     },
     flush: async () => {
@@ -627,6 +655,147 @@ test('reverting manually or clicking discard clears pending state across reloads
     const reloaded = await mountPanelScript({ serverOptions, storageMap: sharedStorage });
     assert.equal(reloaded.getEl('applyChangesBtn').disabled, true);
     assert.equal(reloaded.getEl('discardChangesBtn').hidden, true);
+  } finally {
+    ws.cleanup();
+  }
+});
+
+test('panel auto-checks updates once per sidecar lifecycle, shows badge dot, and opens details immediately', async () => {
+  const ws = createTempWorkspace();
+  const serverOptions = {
+    configPath: ws.configPath,
+    rulesPath: ws.rulesPath,
+    eventsPath: ws.eventsPath,
+  };
+
+  let remoteState = { status: 'idle', currentVersion: '3.1.2', latestVersion: null };
+  let checkCallCount = 0;
+  const updateHandler = (body) => {
+    if (body.action === 'status') {
+      return remoteState;
+    }
+    if (body.action === 'check') {
+      checkCallCount += 1;
+      remoteState = { status: 'checking', phase: 'check', currentVersion: '3.1.2', latestVersion: null };
+      return remoteState;
+    }
+    return remoteState;
+  };
+
+  try {
+    // 首次打开面板：后端为 idle，应自动触发一次 check 且不自动弹窗
+    const ui1 = await mountPanelScript({ serverOptions, updateHandler });
+    assert.equal(checkCallCount, 1);
+    assert.equal(ui1.getEl('updateDialog').open, false);
+    assert.equal(ui1.getEl('updateBadgeDot').hidden, true);
+
+    // 后端检查完成后，静默轮询拿到 available 状态并点亮右上角徽标与悬停提示
+    remoteState = {
+      status: 'available',
+      phase: 'complete',
+      currentVersion: '3.1.2',
+      latestVersion: '3.2.0',
+      planExpiresAt: Date.now() + 15 * 60_000,
+      releaseUrl: 'https://github.com/Lynn-zy/antigravity-rail/releases/tag/v3.2.0',
+      releaseNotes: '## What changed\n- Batch apply',
+      source: 'release',
+    };
+    await ui1.runPollTick();
+
+    assert.equal(ui1.getEl('updateBadgeDot').hidden, false);
+    assert.equal(ui1.getEl('checkUpdateBtn').classList.contains('has-update'), true);
+    assert.match(ui1.getEl('checkUpdateBtn').title, /3\.2\.0/);
+    assert.equal(ui1.getEl('updateDialog').open, false);
+
+    // 切换语言后悬停提示同步切换
+    ui1.getEl('langToggleBtn').click();
+    assert.match(ui1.getEl('checkUpdateBtn').title, /Update available: v3\.2\.0/);
+
+    // 同会话再次打开新面板：直接复用已有 available 状态，不重复发起 check
+    const ui2 = await mountPanelScript({ serverOptions, updateHandler });
+    assert.equal(checkCallCount, 1);
+    assert.equal(ui2.getEl('updateBadgeDot').hidden, false);
+
+    // 点击「检查更新」按钮（未过期）：秒开新版本详情与更新按钮，不重复发起 check
+    ui2.getEl('checkUpdateBtn').click();
+    await ui2.flush();
+    assert.equal(ui2.getEl('updateDialog').open, true);
+    assert.equal(checkCallCount, 1);
+    assert.equal(ui2.getEl('updateActionBtn').hidden, false);
+    assert.match(ui2.getEl('updateVersionPair').textContent, /3\.2\.0/);
+
+    // 计划过期后重开面板：徽标保持亮起且不自动重查 GitHub；手动点开弹窗时自动刷新 check
+    remoteState = { ...remoteState, planExpiresAt: Date.now() - 1000 };
+    const ui3 = await mountPanelScript({ serverOptions, updateHandler });
+    assert.equal(checkCallCount, 1);
+    assert.equal(ui3.getEl('updateBadgeDot').hidden, false);
+    ui3.getEl('checkUpdateBtn').click();
+    await ui3.flush();
+    assert.equal(checkCallCount, 2);
+  } finally {
+    ws.cleanup();
+  }
+});
+
+test('closing update dialog mid-check keeps polling silently and lights up badge once available', async () => {
+  const ws = createTempWorkspace();
+  const serverOptions = {
+    configPath: ws.configPath,
+    rulesPath: ws.rulesPath,
+    eventsPath: ws.eventsPath,
+  };
+
+  let remoteState = { status: 'checking', phase: 'check', currentVersion: '3.1.2', latestVersion: null };
+  const updateHandler = () => remoteState;
+
+  try {
+    const ui = await mountPanelScript({ serverOptions, updateHandler });
+    ui.getEl('checkUpdateBtn').click();
+    await ui.flush();
+    assert.equal(ui.getEl('updateDialog').open, true);
+
+    ui.getEl('updateDialog').close();
+    assert.equal(ui.getEl('updateDialog').open, false);
+
+    remoteState = {
+      status: 'available',
+      phase: 'complete',
+      currentVersion: '3.1.2',
+      latestVersion: '3.2.0',
+      planExpiresAt: Date.now() + 15 * 60_000,
+    };
+    await ui.runPollTick();
+
+    assert.equal(ui.getEl('updateBadgeDot').hidden, false);
+    assert.match(ui.getEl('checkUpdateBtn').title, /3\.2\.0/);
+  } finally {
+    ws.cleanup();
+  }
+});
+
+test('silent auto-check failure stays quiet without opening dialog, showing badge, or displaying error banner', async () => {
+  const ws = createTempWorkspace();
+  const serverOptions = {
+    configPath: ws.configPath,
+    rulesPath: ws.rulesPath,
+    eventsPath: ws.eventsPath,
+  };
+
+  let remoteState = { status: 'idle', currentVersion: '3.1.2', latestVersion: null };
+  const updateHandler = (body) => {
+    if (body.action === 'check') {
+      remoteState = { status: 'error', phase: 'check', error: 'network down' };
+      return remoteState;
+    }
+    return remoteState;
+  };
+
+  try {
+    const ui = await mountPanelScript({ serverOptions, updateHandler });
+    assert.equal(ui.getEl('updateDialog').open, false);
+    assert.equal(ui.getEl('updateBadgeDot').hidden, true);
+    assert.equal(ui.getEl('checkUpdateBtn').classList.contains('has-update'), false);
+    assert.equal(ui.getEl('statusRow').hidden, true);
   } finally {
     ws.cleanup();
   }
