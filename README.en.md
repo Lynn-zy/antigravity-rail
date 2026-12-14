@@ -8,7 +8,7 @@
 
 Zero-dependency, zero-CDP-injection behavioral guardrails for [Antigravity](https://antigravity.google). Built strictly on the official `rules`, `hooks`, and `sidecar` extension surface without modifying built-in system prompts or request payloads, pairing dynamic `AGENTS.md` rules with fail-open Hooks and one live side-pane UI.
 
-[![Version](https://img.shields.io/badge/version-3.0.0-2563EB?style=flat-square)](./CHANGELOG.md)
+[![Release](https://img.shields.io/github/v/release/Lynn-zy/antigravity-rail?style=flat-square&color=2563EB&label=release)](https://github.com/Lynn-zy/antigravity-rail/releases)
 [![Last Commit](https://img.shields.io/github/last-commit/Lynn-zy/antigravity-rail?style=flat-square&color=059669)](https://github.com/Lynn-zy/antigravity-rail/commits/main)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D20%20%C2%B7%200%20deps-111827?style=flat-square)](./package.json)
 [![License: MIT](https://img.shields.io/badge/license-MIT-64748B?style=flat-square)](./LICENSE)
@@ -49,7 +49,7 @@ Antigravity Rail pairs dynamically rendered `rules/AGENTS.md` with three lightwe
 | Capability | Static `AGENTS.md` | Antigravity Rail |
 | :--- | :--- | :--- |
 | Mid-conversation drift correction | None until you interrupt | Injects one targeted Hook reminder only when a violation happens |
-| Changing thresholds or toggling rules | Edit Markdown manually | Flip modules, Hooks, and presets live in the side pane |
+| Changing thresholds or toggling rules | Edit Markdown manually | Stage module toggles, Hook toggles, and presets in the side pane, then click Apply once |
 | Runtime footprint | Text only | Pure Node.js ESM (`>= 20`), 0 npm dependencies, zero extra Hook tokens on compliant turns |
 | Host intrusion & ToS boundary | None | Zero CDP injection; never modifies binaries, `config.json`, built-in system prompts, or request payloads, staying within official extension contracts |
 
@@ -75,7 +75,7 @@ cd antigravity-rail
 bash ./scripts/install.sh
 ```
 
-Expected output on a fresh install (`3/3 modules enabled: 500-line write preset / 6-call silent preset`):
+Expected output on a fresh install (`3/3 modules enabled: 500-line write preset / 5-call silent preset`):
 
 ```text
 [antigravity-rail] 安装/更新完成：.../.gemini/config/plugins/antigravity-rail
@@ -141,32 +141,33 @@ Keeps `update_steps` titles (`title`), `update_focus` status messages (`focus`),
 - `PreInvocation` detects 9 non-Latin script families: Japanese, Korean, Chinese, Cyrillic, Arabic, Thai, Devanagari, Hebrew, and Greek. For short Latin replies like `"ok"` or `"continue"`, it looks back up to 5 user turns.
 - If a pure-English summary appears in the current turn of a non-Latin chat, it injects `<tool-locale>` once before the next model call (max once per user turn). Latin-script chats and subagents stay silent.
 
-## Live Side-Pane Control
+## Side-Pane Control
 
 **Dark Mode**
 
 <p align="center">
-  <img src="./assets/readme/panel-showcase-dark.png" width="100%" alt="Antigravity Rail Sidecar panel in dark mode showing all three tabs: Write Guard, Responsive, and Tool Locale, with live toggles, presets, trigger counters, and recent trigger records">
+  <img src="./assets/readme/panel-showcase-dark.png" width="100%" alt="Antigravity Rail v3.2.0 Sidecar panel in dark mode showing Write Guard active state, Responsive staged pending change with sticky apply bar, and Tool Locale with the Updates badge dot">
 </p>
 
 **Light Mode**
 
 <p align="center">
-  <img src="./assets/readme/panel-showcase-light.png" width="100%" alt="Antigravity Rail Sidecar panel in light mode showing all three tabs: Write Guard, Responsive, and Tool Locale, with live toggles, presets, trigger counters, and recent trigger records">
+  <img src="./assets/readme/panel-showcase-light.png" width="100%" alt="Antigravity Rail v3.2.0 Sidecar panel in light mode showing Write Guard active state, Responsive staged pending change with sticky apply bar, and Tool Locale with the Updates badge dot">
 </p>
 
+- **Stage & batch apply**: Changing module toggles, Hook toggles, or presets stages an incremental draft in `localStorage` (preserved across panel reloads) and surfaces a sticky apply bar under the cache note. Review pending changes, discard them, or click **Apply** once to write `config/settings.json` and `rules/AGENTS.md`.
 - **Theme & language**: Follows Antigravity's dark and light themes automatically and switches live between English and Chinese in the header.
 - **Trigger telemetry**: Tracks 4 cumulative counters (`Oversize`, `Write Hints`, `Reply Hints`, `Locale Hints`) plus the latest 3 timestamped triggers from `config/events.jsonl`, with one-click reset.
-- **Changelog & in-place updates**: Click the version pill to read local [`CHANGELOG.md`](./CHANGELOG.md). Click **Updates** to check GitHub releases/tags, verify the archive, and swap runtime files in-place with automatic rollback while keeping local settings and stats.
+- **Changelog & auto update check**: Click the version pill to read local [`CHANGELOG.md`](./CHANGELOG.md). On the first panel open after each Sidecar launch, the panel silently checks GitHub once (reusing the cached result within the same session) and shows a red badge dot with a version tooltip on **Updates** when a newer release is available. Clicking **Updates** opens the release details and swaps runtime files in-place with automatic rollback while preserving local settings and stats.
 
 > [!NOTE]
-> Toggling a module or changing a preset rewrites `rules/AGENTS.md`, which invalidates the prompt prefix cache on the next turn. Choose your settings before starting a new conversation.
+> Clicking **Apply** rewrites `rules/AGENTS.md`, which invalidates the prompt prefix cache on the next turn. Stage all your changes and apply before starting a new conversation.
 
 ## Architecture & Safety Guarantees
 
 ```mermaid
 flowchart LR
-  UI["Sidecar Panel UI (EN / 中文)"] --> CFG["config/settings.json"]
+  UI["Sidecar Panel UI (EN / 中文)"] -->|"on Apply"| CFG["config/settings.json"]
   CFG -->|"re-renders"| RULES["rules/AGENTS.md"]
   CFG -->|"live thresholds"| WG["write-guard (PostToolUse / PreInvocation)"]
   CFG -->|"live thresholds"| RM["responsive-mode (PreInvocation)"]
@@ -186,9 +187,9 @@ flowchart LR
 
 ## Development & Status
 
-**Status**: Actively maintained (`v3.0.0`, 2026-11-27), used daily by the author. Bug reports and PRs are welcome via [GitHub Issues](https://github.com/Lynn-zy/antigravity-rail/issues); full release history is in [`CHANGELOG.md`](./CHANGELOG.md).
+**Status**: Actively maintained (`v3.2.0`, 2026-12-14), used daily by the author. Bug reports and PRs are welcome via [GitHub Issues](https://github.com/Lynn-zy/antigravity-rail/issues); full release history is in [`CHANGELOG.md`](./CHANGELOG.md).
 
-Run the built-in Node test suite (**29** unit and CLI tests, zero dependencies):
+Run the built-in Node test suite (**37** unit and CLI tests, zero dependencies):
 
 ```bash
 npm test
@@ -224,13 +225,13 @@ node -e "import('./scripts/config.mjs').then(m => m.syncRulesFromSettings())"
 │   ├── tool-locale-hook.mjs        # tool-locale Hook entrypoint
 │   ├── install.ps1                 # Windows installer, upgrader, and uninstaller
 │   ├── install.sh                  # macOS / Linux installer, upgrader, and uninstaller
-│   └── *.test.mjs                  # Node built-in test suite (29 tests)
+│   └── *.test.mjs                  # Node built-in test suite (37 tests)
 └── sidecars/panel/
     ├── sidecar.json                # Sidecar panel declaration
     ├── main.mjs                    # Local HTTP server and PID lifecycle for the Sidecar UI
     ├── panel-logic.mjs             # State snapshots, settings updates, stats reset, changelog reader
-    ├── updater.mjs                 # Zero-dependency GitHub updater with verification and rollback
-    └── index.html                  # Three-tab bilingual Sidecar UI (auto dark/light theme)
+    ├── updater.mjs                 # Zero-dependency GitHub updater with plan TTL, verification, and rollback
+    └── index.html                  # Three-tab bilingual Sidecar UI (staged apply, auto update badge, auto theme)
 ```
 
 </details>

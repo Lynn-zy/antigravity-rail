@@ -8,7 +8,7 @@
 
 零第三方依赖、零 CDP 注入的 [Antigravity](https://antigravity.google) 行为护栏插件。仅通过官方 `rules`、`hooks` 与 `sidecar` 公开契约运行，不篡改客户端内置系统提示词或请求参数，在一个侧边栏面板中管理动态 `AGENTS.md` 常驻规则与非阻断 Hook。
 
-[![版本](https://img.shields.io/badge/version-3.0.0-2563EB?style=flat-square)](./CHANGELOG.md)
+[![最新版本](https://img.shields.io/github/v/release/Lynn-zy/antigravity-rail?style=flat-square&color=2563EB&label=release)](https://github.com/Lynn-zy/antigravity-rail/releases)
 [![最近提交](https://img.shields.io/github/last-commit/Lynn-zy/antigravity-rail?style=flat-square&color=059669)](https://github.com/Lynn-zy/antigravity-rail/commits/main)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D20%20%C2%B7%200%20deps-111827?style=flat-square)](./package.json)
 [![协议: MIT](https://img.shields.io/badge/license-MIT-64748B?style=flat-square)](./LICENSE)
@@ -49,7 +49,7 @@ Antigravity Rail 把动态生成的 `rules/AGENTS.md`、三个 `fail-open` 运�
 | 维度 | 静态 `AGENTS.md` | Antigravity Rail |
 | :--- | :--- | :--- |
 | 长对话偏航纠偏 | 只能靠人工打断 | 仅在检测到违规时注入一次定向提醒，正常轮次静默放行 |
-| 开关与档位调整 | 手工编辑 Markdown | 在侧边栏实时切换模块开关、Hook 开关与阈值档位 |
+| 开关与档位调整 | 手工编辑 Markdown | 在侧边栏调整多个开关与档位并暂存，点「应用」统一写入生效 |
 | 运行开销 | 纯文本 | 纯 Node.js ESM（>= 20），0 个 npm 依赖，正常轮次 Hook 零额外上下文注入 |
 | 宿主侵入与条款边界 | 无宿主侵入 | 零 CDP 注入，不改动宿主 `config.json`、二进制、内置系统提示词或请求参数，严守官方扩展契约（规避 ToS 灰区） |
 
@@ -141,32 +141,33 @@ bash ./scripts/install.sh --uninstall
 - `PreInvocation` 自动识别 9 种非拉丁脚本（日文、韩文、中文、西里尔文、阿拉伯文、泰文、天城文、希伯来文、希腊文）。遇到 `"ok"`、`"continue"` 这类纯拉丁短回复时，最多向前查看 5 条用户消息来判断会话语言。
 - 非拉丁语系会话的本轮工具摘要出现纯英文短语时，下一次模型调用前注入一次 `<tool-locale>` 提醒，每用户轮次最多一次。英文、拉丁语系对话及子 Agent 会话不注入。
 
-## 侧边栏实时面板
+## 侧边栏控制面板
 
 **暗黑模式**
 
 <p align="center">
-  <img src="./assets/readme/panel-showcase-dark-zh.png" width="100%" alt="Antigravity Rail 侧边栏面板暗黑模式实拍截图，完整展示分段写入、响应汇报、摘要语言三个标签页的开关、档位卡片、四项累计统计与最近 3 条触发记录">
+  <img src="./assets/readme/panel-showcase-dark-zh.png" width="100%" alt="Antigravity Rail v3.2.0 侧边栏面板暗黑模式实拍截图，展示分段写入常态、响应汇报暂存待应用态（顶部吸顶应用栏与放弃/应用按钮）、摘要语言与检查更新红点徽标">
 </p>
 
 **明亮模式**
 
 <p align="center">
-  <img src="./assets/readme/panel-showcase-light-zh.png" width="100%" alt="Antigravity Rail 侧边栏面板明亮模式实拍截图，完整展示分段写入、响应汇报、摘要语言三个标签页的开关、档位卡片、四项累计统计与最近 3 条触发记录">
+  <img src="./assets/readme/panel-showcase-light-zh.png" width="100%" alt="Antigravity Rail v3.2.0 侧边栏面板明亮模式实拍截图，展示分段写入常态、响应汇报暂存待应用态（顶部吸顶应用栏与放弃/应用按钮）、摘要语言与检查更新红点徽标">
 </p>
 
-- **主题与双语界面**：自动适配 Antigravity 暗色与浅色主题，顶栏支持实时切换中文与英文界面。
-- **触发统计**：底部展示四项累计计数（超限落盘、写入提醒、响应纠偏、摘要纠偏）及来自 `config/events.jsonl` 的最近 3 条带时间戳触发记录，支持一键清零。
-- **变更日志与原地更新**：点击顶栏版本号可查看本地 [`CHANGELOG.md`](./CHANGELOG.md)。点击「检查更新」可拉取 GitHub Releases 或 Tags，校验归档后原地替换运行时文件，失败时自动回滚，保留本地配置和统计日志。
+- **暂存与统一应用**：调整任意模块开关、Hook 开关或档位后先以增量草稿暂存在 `localStorage`（关闭或刷新面板仍保留），并在顶部缓存提示下方通过吸顶应用栏汇总待应用项数，支持一键「放弃」或点击「应用」统一写入 `config/settings.json` 与 `rules/AGENTS.md`。
+- **主题与双语界面**：自动适配 Antigravity 暗色与浅色主题，顶栏支持随时切换中文与英文界面。
+- **触发统计**：底部展示四项累计计数（写入超限、写入提醒、汇报提醒、语言提醒）及来自 `config/events.jsonl` 的最近 3 条带时间戳触发记录，支持一键清零。
+- **变更日志与自动检查更新**：点击顶栏版本号可查看本地 [`CHANGELOG.md`](./CHANGELOG.md)。每次 Sidecar 启动后首次打开面板会自动静默检查一次更新（同会话重开复用结果不重复请求 GitHub），发现新版本时在「检查更新」按钮右上角显示红点徽标与版本号提示；点击即可查看更新说明并原地替换运行时文件，失败时自动回滚，保留本地设置和统计。
 
 > [!NOTE]
-> 在对话中途切换模块总开关或档位会重写 `rules/AGENTS.md`，下一轮提示词前缀缓存会失效重算。建议在开启新对话前选好配置。
+> 点击「应用」会统一重写 `rules/AGENTS.md`，对话中途应用会让下一轮提示词前缀缓存失效。建议开新对话前一次调好再应用。
 
 ## 工作原理与安全边界
 
 ```mermaid
 flowchart LR
-  UI["侧边栏面板 UI (中 / EN)"] --> CFG["config/settings.json"]
+  UI["侧边栏面板 UI (中 / EN)"] -->|"点应用写入"| CFG["config/settings.json"]
   CFG -->|"重渲染"| RULES["rules/AGENTS.md"]
   CFG -->|"实时阈值"| WG["write-guard (PostToolUse / PreInvocation)"]
   CFG -->|"实时阈值"| RM["responsive-mode (PreInvocation)"]
@@ -186,9 +187,9 @@ flowchart LR
 
 ## 本地开发与项目状态
 
-**项目状态**：积极维护中（当前版本 `v3.0.0`，2026-11-27），作者日常主力使用。欢迎通过 [GitHub Issues](https://github.com/Lynn-zy/antigravity-rail/issues) 反馈问题或提交 PR，完整版本记录见 [`CHANGELOG.md`](./CHANGELOG.md)。
+**项目状态**：积极维护中（当前版本 `v3.2.0`，2026-12-14），作者日常主力使用。欢迎通过 [GitHub Issues](https://github.com/Lynn-zy/antigravity-rail/issues) 反馈问题或提交 PR，完整版本记录见 [`CHANGELOG.md`](./CHANGELOG.md)。
 
-运行 Node 内置测试套件（共 **29** 条单测与 CLI 集成测试，零外部依赖）：
+运行 Node 内置测试套件（共 **37** 条单测与 CLI 集成测试，零外部依赖）：
 
 ```bash
 npm test
@@ -224,13 +225,13 @@ node -e "import('./scripts/config.mjs').then(m => m.syncRulesFromSettings())"
 │   ├── tool-locale-hook.mjs        # tool-locale Hook 入口
 │   ├── install.ps1                 # Windows 安装、升级与卸载脚本
 │   ├── install.sh                  # macOS / Linux 安装、升级与卸载脚本
-│   └── *.test.mjs                  # Node 内置测试套件（共 29 条测试）
+│   └── *.test.mjs                  # Node 内置测试套件（共 37 条测试）
 └── sidecars/panel/
     ├── sidecar.json                # 侧边栏 Sidecar 面板声明
     ├── main.mjs                    # Sidecar 本地 HTTP 服务与 PID 生命周期管理
     ├── panel-logic.mjs             # 面板状态查询、统一配置更新、统计清零与日志读取
-    ├── updater.mjs                 # 零依赖 GitHub 更新检测、校验与安全回滚替换
-    └── index.html                  # 三标签中英双语侧边栏面板页面（自适应宿主主题）
+    ├── updater.mjs                 # 零依赖 GitHub 更新检测（含计划有效期）、校验与安全回滚替换
+    └── index.html                  # 三标签中英双语面板（增量暂存应用、首次静默检更徽标、自适应主题）
 ```
 
 </details>
