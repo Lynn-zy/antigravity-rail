@@ -172,6 +172,105 @@
       color: var(--wg-fg);
     }
 
+    .apply-bar {
+      position: sticky;
+      top: 8px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0 0 12px;
+      padding: 8px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--wg-border);
+      background: color-mix(in srgb, var(--wg-bg) 94%, var(--wg-fg) 6%);
+      backdrop-filter: blur(8px);
+      transition: border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
+    }
+
+    .apply-bar.is-dirty {
+      border-color: color-mix(in srgb, var(--wg-accent) 62%, var(--wg-border));
+      background: color-mix(in srgb, var(--wg-bg) 88%, var(--wg-accent) 12%);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+    }
+
+    .apply-bar-info {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .apply-bar-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--wg-ok);
+      transition: background 150ms ease;
+    }
+
+    .apply-bar.is-dirty .apply-bar-dot {
+      background: var(--wg-accent);
+    }
+
+    .apply-bar-text {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--wg-muted);
+    }
+
+    .apply-bar.is-dirty .apply-bar-text {
+      color: var(--wg-fg);
+      font-weight: 600;
+    }
+
+    .apply-bar-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: auto;
+    }
+
+    .apply-btn {
+      padding: 4px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--wg-border);
+      background: transparent;
+      color: var(--wg-muted);
+      font: inherit;
+      font-size: 11.5px;
+      line-height: 1.4;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: color 140ms ease, border-color 140ms ease, background 140ms ease;
+    }
+
+    .apply-btn:hover:not(:disabled) {
+      color: var(--wg-fg);
+      border-color: color-mix(in srgb, var(--wg-fg) 30%, var(--wg-border));
+      background: var(--wg-subtle);
+    }
+
+    .apply-btn.primary {
+      border-color: color-mix(in srgb, var(--wg-accent) 60%, transparent);
+      background: color-mix(in srgb, var(--wg-accent) 22%, transparent);
+      color: var(--wg-accent);
+      font-weight: 600;
+    }
+
+    .apply-btn.primary:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--wg-accent) 32%, transparent);
+    }
+
+    .apply-btn:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+
     .tabs {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -222,6 +321,18 @@
 
     .tab-dot.on {
       background: var(--wg-ok);
+    }
+
+    .tab-pending-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--wg-accent);
+    }
+
+    .tab-pending-dot[hidden] {
+      display: none;
     }
 
     .tab-panel[hidden] {
@@ -313,9 +424,23 @@
       box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wg-accent) 18%, transparent);
     }
 
+    .preset-card.is-pending {
+      border-style: dashed;
+    }
+
+    .preset-card.is-current-applied {
+      border-color: color-mix(in srgb, var(--wg-ok) 42%, var(--wg-border));
+    }
+
     .preset-card:disabled {
       opacity: 0.65;
-      cursor: wait;
+      cursor: default;
+    }
+
+    .preset-card.is-current-applied .action-pill {
+      color: var(--wg-ok);
+      border-color: color-mix(in srgb, var(--wg-ok) 40%, transparent);
+      background: color-mix(in srgb, var(--wg-ok) 10%, transparent);
     }
 
     .card-top {
@@ -412,15 +537,43 @@
       border-color: color-mix(in srgb, var(--wg-accent) 24%, var(--wg-border));
     }
 
+    .toggle-card.is-dirty {
+      border-color: color-mix(in srgb, var(--wg-accent) 58%, var(--wg-border));
+      border-style: dashed;
+      background: color-mix(in srgb, var(--wg-accent) 6%, var(--wg-card));
+    }
+
     .toggle-info {
       min-width: 0;
+    }
+
+    .toggle-title-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 2px;
     }
 
     .toggle-title {
       font-size: 12.5px;
       font-weight: 600;
       color: var(--wg-fg);
-      margin-bottom: 2px;
+    }
+
+    .pending-tag {
+      padding: 0 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      line-height: 1.5;
+      font-weight: 600;
+      color: var(--wg-accent);
+      background: color-mix(in srgb, var(--wg-accent) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--wg-accent) 38%, transparent);
+    }
+
+    .pending-tag[hidden] {
+      display: none;
     }
 
     .toggle-desc {
@@ -1020,37 +1173,54 @@
       </div>
       <span id="activeBadge" class="badge" data-i18n="loading">Loading…</span>
     </div>
-    <p class="subtitle" data-i18n="subtitle">Manage chunked writes, responsive replies, and user-language tool summaries in one place. Disabling a module removes its section from AGENTS.md; Hook toggles apply immediately.</p>
+    <p class="subtitle" data-i18n="subtitle">Manage chunked writes, responsive replies, and user-language tool summaries in one place. Stage toggles and presets, then click Apply to write changes.</p>
 
     <div class="cache-hint" role="note" data-i18n-html="cacheHint">
-      <strong>Cache note:</strong> Toggling modules or presets rewrites <code>AGENTS.md</code>, which invalidates the prompt prefix cache mid-conversation. Pick your settings before starting a new chat.
+      <strong>Cache note:</strong> Clicking Apply rewrites <code>AGENTS.md</code>, which invalidates the prompt prefix cache mid-chat. Stage all your changes and apply before starting a new conversation.
+    </div>
+
+    <div id="applyBar" class="apply-bar" role="region" data-i18n-aria="applyBarAria" aria-label="Apply settings">
+      <div class="apply-bar-info">
+        <span class="apply-bar-dot"></span>
+        <span id="applyBarText" class="apply-bar-text" data-i18n="applyBarSynced">All settings applied</span>
+      </div>
+      <div class="apply-bar-actions">
+        <button id="discardChangesBtn" type="button" class="apply-btn" data-i18n="discardChanges" hidden>Discard</button>
+        <button id="applyChangesBtn" type="button" class="apply-btn primary" data-i18n="applyChanges" disabled>Apply</button>
+      </div>
     </div>
 
     <div class="tabs" role="tablist" data-i18n-aria="tabsAria" aria-label="Guardrail modules">
       <button id="tabWriteGuard" type="button" role="tab" aria-selected="true" aria-controls="panelWriteGuard" class="tab-btn" data-tab="writeGuard">
-        <span id="dotWriteGuard" class="tab-dot on"></span><span data-i18n="tabWriteGuard">Write Guard</span>
+        <span id="dotWriteGuard" class="tab-dot on"></span><span data-i18n="tabWriteGuard">Write Guard</span><span id="pendingWriteGuard" class="tab-pending-dot" hidden></span>
       </button>
       <button id="tabResponsive" type="button" role="tab" aria-selected="false" aria-controls="panelResponsive" class="tab-btn" data-tab="responsive">
-        <span id="dotResponsive" class="tab-dot on"></span><span data-i18n="tabResponsive">Responsive</span>
+        <span id="dotResponsive" class="tab-dot on"></span><span data-i18n="tabResponsive">Responsive</span><span id="pendingResponsive" class="tab-pending-dot" hidden></span>
       </button>
       <button id="tabToolLocale" type="button" role="tab" aria-selected="false" aria-controls="panelToolLocale" class="tab-btn" data-tab="toolLocale">
-        <span id="dotToolLocale" class="tab-dot on"></span><span data-i18n="tabToolLocale">Tool Locale</span>
+        <span id="dotToolLocale" class="tab-dot on"></span><span data-i18n="tabToolLocale">Tool Locale</span><span id="pendingToolLocale" class="tab-pending-dot" hidden></span>
       </button>
     </div>
 
     <section id="panelWriteGuard" class="tab-panel" role="tabpanel" aria-labelledby="tabWriteGuard">
-      <div class="toggle-card master">
+      <div id="writeMasterCard" class="toggle-card master">
         <div class="toggle-info">
-          <div class="toggle-title" data-i18n="writeMasterTitle">Enable Chunked Write Guard</div>
+          <div class="toggle-title-row">
+            <span class="toggle-title" data-i18n="writeMasterTitle">Enable Chunked Write Guard</span>
+            <span id="writeMasterPending" class="pending-tag" data-i18n="tagPending" hidden>Pending</span>
+          </div>
           <p id="writeMasterDesc" class="toggle-desc"></p>
         </div>
         <button id="writeEnabledToggle" type="button" role="switch" aria-checked="true" data-i18n-aria="writeMasterAria" aria-label="Toggle Chunked Write Guard" class="switch-btn"></button>
       </div>
       <div id="writeModuleBody" class="module-body">
         <div id="writePresetList" class="preset-list" role="group" data-i18n-aria="writePresetAria" aria-label="Write threshold presets"></div>
-        <div class="toggle-card">
+        <div id="writeHookCard" class="toggle-card">
           <div class="toggle-info">
-            <div class="toggle-title" data-i18n="writeHookTitle">Post-Write Oversize Reminder Hook</div>
+            <div class="toggle-title-row">
+              <span class="toggle-title" data-i18n="writeHookTitle">Post-Write Oversize Reminder Hook</span>
+              <span id="writeHookPending" class="pending-tag" data-i18n="tagPending" hidden>Pending</span>
+            </div>
             <p id="writeHookDesc" class="toggle-desc"></p>
           </div>
           <button id="writeHookToggle" type="button" role="switch" aria-checked="true" data-i18n-aria="writeHookAria" aria-label="Toggle post-write reminder Hook" class="switch-btn"></button>
@@ -1059,18 +1229,24 @@
     </section>
 
     <section id="panelResponsive" class="tab-panel" role="tabpanel" aria-labelledby="tabResponsive" hidden>
-      <div class="toggle-card master">
+      <div id="respMasterCard" class="toggle-card master">
         <div class="toggle-info">
-          <div class="toggle-title" data-i18n="respMasterTitle">Enable Reply-First & Progress Updates</div>
+          <div class="toggle-title-row">
+            <span class="toggle-title" data-i18n="respMasterTitle">Enable Reply-First & Progress Updates</span>
+            <span id="respMasterPending" class="pending-tag" data-i18n="tagPending" hidden>Pending</span>
+          </div>
           <p id="respMasterDesc" class="toggle-desc"></p>
         </div>
         <button id="respEnabledToggle" type="button" role="switch" aria-checked="true" data-i18n-aria="respMasterAria" aria-label="Toggle Responsive Mode" class="switch-btn"></button>
       </div>
       <div id="respModuleBody" class="module-body">
         <div id="respPresetList" class="preset-list" role="group" data-i18n-aria="respPresetAria" aria-label="Silent tool-call streak thresholds"></div>
-        <div class="toggle-card">
+        <div id="respHookCard" class="toggle-card">
           <div class="toggle-info">
-            <div class="toggle-title" data-i18n="respHookTitle">Reply &amp; Progress Correction Hook</div>
+            <div class="toggle-title-row">
+              <span class="toggle-title" data-i18n="respHookTitle">Reply &amp; Progress Correction Hook</span>
+              <span id="respHookPending" class="pending-tag" data-i18n="tagPending" hidden>Pending</span>
+            </div>
             <p id="respHookDesc" class="toggle-desc"></p>
           </div>
           <button id="respHookToggle" type="button" role="switch" aria-checked="true" data-i18n-aria="respHookAria" aria-label="Toggle Responsive Mode Hook" class="switch-btn"></button>
@@ -1079,9 +1255,12 @@
     </section>
 
     <section id="panelToolLocale" class="tab-panel" role="tabpanel" aria-labelledby="tabToolLocale" hidden>
-      <div class="toggle-card master">
+      <div id="localeMasterCard" class="toggle-card master">
         <div class="toggle-info">
-          <div class="toggle-title" data-i18n="localeMasterTitle">Match User's Language for Tool Summaries</div>
+          <div class="toggle-title-row">
+            <span class="toggle-title" data-i18n="localeMasterTitle">Match User's Language for Tool Summaries</span>
+            <span id="localeMasterPending" class="pending-tag" data-i18n="tagPending" hidden>Pending</span>
+          </div>
           <p id="localeMasterDesc" class="toggle-desc"></p>
         </div>
         <button id="localeEnabledToggle" type="button" role="switch" aria-checked="true" data-i18n-aria="localeMasterAria" aria-label="Toggle Tool Locale module" class="switch-btn"></button>
@@ -1094,9 +1273,12 @@
             <li>Always-on rules apply to all languages. The Hook auto-detects non-Latin scripts (CJK, Cyrillic, Arabic, Thai, Devanagari, Hebrew, Greek) with recent-turn lookback, stays silent for Latin-script chats, and allows inline technical terms like <code>npm test</code>.</li>
           </ul>
         </div>
-        <div class="toggle-card">
+        <div id="localeHookCard" class="toggle-card">
           <div class="toggle-info">
-            <div class="toggle-title" data-i18n="localeHookTitle">Same-Turn Correction Hook</div>
+            <div class="toggle-title-row">
+              <span class="toggle-title" data-i18n="localeHookTitle">Same-Turn Correction Hook</span>
+              <span id="localeHookPending" class="pending-tag" data-i18n="tagPending" hidden>Pending</span>
+            </div>
             <p id="localeHookDesc" class="toggle-desc"></p>
           </div>
           <button id="localeHookToggle" type="button" role="switch" aria-checked="true" data-i18n-aria="localeHookAria" aria-label="Toggle Tool Locale Hook" class="switch-btn"></button>
@@ -1175,6 +1357,7 @@
   <script>
     (() => {
       const LANG_STORAGE_KEY = 'antigravity-rail-ui-lang';
+      const DRAFT_STORAGE_KEY = 'antigravity-rail-pending-draft';
       const detectInitialLang = () => {
         try {
           const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
@@ -1195,144 +1378,120 @@
           langSwitch: 'EN',
           langSwitchTooltip: 'Switch to English',
           loading: '加载中…',
-          subtitle: '统一管理分段写入、响应汇报与工具摘要语言匹配。关闭模块会从常驻规则移除对应章节，Hook 调整实时生效。',
-          cacheHint: '<strong>缓存提示：</strong>切换模块开关或档位会重写 <code>AGENTS.md</code>，对话中途调整会导致下一轮前缀缓存失效重算，建议在开始新对话前选好配置。',
+          subtitle: '调整开关或档位后会先暂存，点「应用」才写入生效。',
+          cacheHint: '<strong>缓存提示</strong> 点「应用」会重写 <code>AGENTS.md</code>，对话中途应用会让下一轮提示词缓存失效。建议开新对话前再应用。',
+          applyBarAria: '应用设置栏',
+          applyBarSynced: '当前设置已生效',
+          applyBarPending: (n) => `${n} 项修改待应用`,
+          applyChanges: '应用',
+          applyingBtn: '应用中…',
+          discardChanges: '放弃',
+          tagPending: '待应用',
           tabsAria: '护栏模块',
           tabWriteGuard: '分段写入',
           tabResponsive: '响应汇报',
           tabToolLocale: '摘要语言',
-          writeMasterTitle: '启用分段写入规范',
-          writeMasterAria: '启用分段写入模块',
-          writePresetAria: '写入阈值档位',
-          writeHookTitle: '超限事后提醒 Hook',
-          writeHookAria: '超限事后提醒 Hook 开关',
-          respMasterTitle: '启用先回话与途中汇报规范',
-          respMasterAria: '启用响应汇报模块',
-          respPresetAria: '中途静默阈值档位',
-          respHookTitle: '响应与途中汇报纠偏 Hook',
-          respHookAria: '响应汇报 Hook 开关',
-          localeMasterTitle: '启用工具摘要语言匹配规范',
-          localeMasterAria: '启用工具摘要语言模块',
-          localeInfoTitle: '覆盖字段与检测边界',
+          writeMasterTitle: '分段写入',
+          writeMasterAria: '开关分段写入模块',
+          writePresetAria: '写入行数档位',
+          writeHookTitle: '超限提醒 Hook',
+          writeHookAria: '开关超限提醒 Hook',
+          respMasterTitle: '先回复与进度汇报',
+          respMasterAria: '开关响应汇报模块',
+          respPresetAria: '连续调用工具提醒档位',
+          respHookTitle: '漏报提醒 Hook',
+          respHookAria: '开关漏报提醒 Hook',
+          localeMasterTitle: '工具摘要语言一致',
+          localeMasterAria: '开关摘要语言模块',
+          localeInfoTitle: '检查范围',
           localeInfoList:
-            '<li>覆盖 <code>update_steps</code> 步骤标题（<code>title</code>）、<code>update_focus</code> 状态（<code>focus</code>）与 <code>run_command</code> 摘要（<code>toolSummary</code>）。</li>' +
-            '<li>常驻规则支持所有语种；Hook 自动识别非拉丁文字脚本（中/日/韩/西里尔/阿拉伯/泰文/天城文/希伯来/希腊文）并支持短回复回溯，英文与拉丁语系静默放行，允许混排 <code>npm test</code> 等技术标识。</li>',
-          localeHookTitle: '同轮立即纠偏 Hook',
-          localeHookAria: '摘要语言同轮 Hook 开关',
-          statWriteOversize: '超限落盘',
+            '<li>检查 <code>update_steps</code> 标题（<code>title</code>）、<code>update_focus</code> 状态（<code>focus</code>）和 <code>run_command</code> 摘要（<code>toolSummary</code>）。</li>' +
+            '<li>规则支持所有语言。Hook 只在中文、日文、韩文等非拉丁语系对话中检查，英文对话不触发，允许夹带 <code>npm test</code> 等命令。</li>',
+          localeHookTitle: '语言不符提醒 Hook',
+          localeHookAria: '开关语言不符提醒 Hook',
+          statWriteOversize: '写入超限',
           statWriteReminder: '写入提醒',
-          statRespReminder: '响应纠偏',
-          statLocaleReminder: '摘要纠偏',
+          statRespReminder: '汇报提醒',
+          statLocaleReminder: '语言提醒',
           resetStats: '清零',
-          loadingSettings: '正在读取当前配置…',
+          loadingSettings: '正在读取设置…',
           updateDialogTitle: '插件更新',
           updatePreparing: '准备检查更新…',
-          updateHint: '保留本地档位与统计日志',
+          updateHint: '更新会保留本地设置和统计',
           changelogDialogTitle: '变更日志',
           close: '关闭',
-          activeBadge: (n) => `${n}/3 模块生效`,
+          activeBadge: (n) => `已启用 ${n}/3`,
           pillActive: '● 生效中',
-          pillSwitch: '切换',
-          metricSoftTarget: '单次写入目标',
-          metricWarnWrite: '单次写入警戒线',
-          metricWarnEdit: 'edit_file 合计警戒线',
+          pillPending: '● 待应用',
+          pillCurrent: '当前生效',
+          pillSelect: '选择',
+          metricSoftTarget: '单次目标',
+          metricWarnWrite: '单次超限',
+          metricWarnEdit: 'edit_file 合计超限',
           linesUnit: (n) => `${n} 行`,
           writePresets: {
-            '300': { label: '300 行 · 稳妥档', summary: '网络波动大或上下文较长时使用，减小单次写入行数' },
-            '500': { label: '500 行 · 标准档', summary: '日常默认，常规源码文件可一次写完，超限时事后提醒' },
-            '700': { label: '700 行 · 宽松档', summary: '网络稳定且常写较长单文件时使用，放宽单次行数目标' },
+            '300': { label: '300 行 · 稳妥档', summary: '网络不稳或上下文很长时用，每次少写一点' },
+            '500': { label: '500 行 · 标准档', summary: '默认档位，常规文件可一次写完，超限后提醒' },
+            '700': { label: '700 行 · 宽松档', summary: '网络稳定、常写长文件时用，放宽单次行数' },
           },
           respPresets: {
-            3: { label: '3 次 · 敏感档', summary: '同轮连续 3 次无正文调工具即立即提醒汇报，更快拉回可见性' },
-            5: { label: '5 次 · 标准档', summary: '日常默认，允许单阶段连续读查，达 5 次无正文调工具时同轮立即提醒汇报' },
-            7: { label: '7 次 · 宽松档', summary: '适合深度排查或大型重构，减少中途静默触发同轮提醒' },
+            3: { label: '3 次 · 敏感档', summary: '连续 3 次调用工具未汇报进度时，当轮提醒' },
+            5: { label: '5 次 · 标准档', summary: '默认档位，连续 5 次调用工具未汇报进度时当轮提醒' },
+            7: { label: '7 次 · 宽松档', summary: '适合复杂排查或大重构，连续 7 次未汇报进度才提醒' },
           },
-          writeMasterOn: (label) => `已启用（${label}），常驻规则与检测已生效`,
-          writeMasterOff: '已关闭，已从 AGENTS.md 移除分段写入规则并停用检测',
-          writeHookOn: '超限写入落盘后，下一轮提醒模型按当前档位分段写入',
-          writeHookOff: '已关闭，仅记录超限统计，不向模型上下文注入提醒',
-          respMasterOn: (label) => `已启用（${label}），要求先回话并在长任务途中汇报`,
-          respMasterOff: '已关闭，已从 AGENTS.md 移除响应汇报规则并停用 Hook',
-          respHookOn: (n) => `同轮连续 ${n} 次静默调工具时立即提醒汇报（按静默段重置）；上一轮开场空正文时下轮纠偏；已知文件写成反引号时同轮提醒改用链接`,
-          respHookOff: '已关闭，仅靠常驻规则约束，不向模型上下文注入纠偏提醒',
-          localeMasterOn: '已启用，要求步骤标题、聚焦状态和命令摘要始终匹配用户语言',
-          localeMasterOff: '已关闭，已从 AGENTS.md 移除摘要语言规则并停用 Hook',
-          localeHookOn: '在非拉丁语系会话中检测到纯英文摘要时，同轮下一次模型调用前立即提醒一次',
-          localeHookOff: '已关闭，仅靠常驻规则约束，不注入同轮纠偏提醒',
-          writePresetPending: (id) => `正在切换至 ${id} 行档…`,
-          writePresetDone: (label) => `分段写入已切换为 ${label}（AGENTS.md 已同步）`,
-          respPresetPending: (n) => `正在切换静默阈值为 ${n} 次…`,
-          respPresetDone: (label) => `响应汇报静默阈值已切换为 ${label}`,
-          toggles: {
-            writeEnabled: {
-              onPending: '正在启用分段写入模块…',
-              offPending: '正在关闭分段写入模块…',
-              onDone: '已启用分段写入模块（AGENTS.md 已同步）',
-              offDone: '已关闭分段写入模块（规则章节已移除）',
-            },
-            writeHook: {
-              onPending: '正在开启超限事后提醒 Hook…',
-              offPending: '正在关闭超限事后提醒 Hook…',
-              onDone: '已开启超限事后提醒 Hook',
-              offDone: '已关闭超限事后提醒 Hook（仅保留统计）',
-            },
-            respEnabled: {
-              onPending: '正在启用响应汇报模块…',
-              offPending: '正在关闭响应汇报模块…',
-              onDone: '已启用响应汇报模块（AGENTS.md 已同步）',
-              offDone: '已关闭响应汇报模块（规则章节已移除）',
-            },
-            respHook: {
-              onPending: '正在开启响应汇报 Hook…',
-              offPending: '正在关闭响应汇报 Hook…',
-              onDone: '已开启响应汇报轮间纠偏 Hook',
-              offDone: '已关闭响应汇报 Hook（仅保留常驻规则）',
-            },
-            localeEnabled: {
-              onPending: '正在启用摘要语言模块…',
-              offPending: '正在关闭摘要语言模块…',
-              onDone: '已启用摘要语言模块（AGENTS.md 已同步）',
-              offDone: '已关闭摘要语言模块（规则章节已移除）',
-            },
-            localeHook: {
-              onPending: '正在开启摘要语言同轮 Hook…',
-              offPending: '正在关闭摘要语言同轮 Hook…',
-              onDone: '已开启摘要语言同轮纠偏 Hook',
-              offDone: '已关闭摘要语言 Hook（仅保留常驻规则）',
-            },
-          },
+          writeMasterOn: (label) => `已启用（${label}），写入规则与超限检测生效中`,
+          writeMasterOff: '已关闭，已从 AGENTS.md 移除规则并停用检测',
+          writeMasterPendingOn: (label) => `待启用（${label}），点「应用」后写入 AGENTS.md`,
+          writeMasterPendingOff: '待关闭，点「应用」后从 AGENTS.md 移除规则',
+          writeHookOn: '单次写入超限时，下一轮提醒模型分段写',
+          writeHookOff: '已关闭，只统计超限次数，不提醒模型',
+          respMasterOn: (label) => `已启用（${label}），要求先回复并在中途汇报进度`,
+          respMasterOff: '已关闭，已从 AGENTS.md 移除规则并停用 Hook',
+          respMasterPendingOn: (label) => `待启用（${label}），点「应用」后写入 AGENTS.md`,
+          respMasterPendingOff: '待关闭，点「应用」后从 AGENTS.md 移除规则',
+          respHookOn: (n) => `连续 ${n} 次调用工具未汇报时当轮提醒。漏掉开场回复时下一轮提醒，文件名没写链接时当轮提醒`,
+          respHookOff: '已关闭，只靠 AGENTS.md 规则约束，不发额外提醒',
+          localeMasterOn: '已启用，要求步骤标题、聚焦状态和命令摘要跟随你的语言',
+          localeMasterOff: '已关闭，已从 AGENTS.md 移除规则并停用 Hook',
+          localeMasterPendingOn: '待启用，点「应用」后写入 AGENTS.md',
+          localeMasterPendingOff: '待关闭，点「应用」后从 AGENTS.md 移除规则',
+          localeHookOn: '非拉丁语系对话出现纯英文摘要时，当轮提醒一次',
+          localeHookOff: '已关闭，只靠 AGENTS.md 规则约束，不发当轮提醒',
+          applyingChanges: '正在应用并同步 AGENTS.md…',
+          applySuccess: (n) => `已应用 ${n} 项修改，AGENTS.md 已更新`,
+          discardDone: '已放弃未应用的修改',
           noTriggerYet: '暂无触发记录',
           eventLabels: {
-            write_oversize: '超限落盘',
+            write_oversize: '写入超限',
             write_reminder: '写入提醒',
-            responsive_reminder: '响应纠偏',
-            tool_locale_reminder: '摘要纠偏',
+            responsive_reminder: '汇报提醒',
+            tool_locale_reminder: '语言提醒',
           },
           recentTriggerEntry: (time, label) => `${time} 触发 ${label}`,
-          statsResetDone: '触发统计已清零',
-          updateSettingsFail: (msg) => `更新设置失败：${msg}`,
+          statsResetDone: '统计已清零',
+          updateSettingsFail: (msg) => `应用失败：${msg}`,
           resetStatsFail: (msg) => `清零失败：${msg}`,
-          loadStateFail: (msg) => `读取状态失败：${msg}`,
+          loadStateFail: (msg) => `读取设置失败：${msg}`,
           updateSummary: {
             checking: () => '正在检查 GitHub 最新版本…',
-            current: (st) => `当前已是最新版本（v${st.currentVersion || ''}）`,
+            current: (st) => `已是最新版本（v${st.currentVersion || ''}）`,
             available: (st) => `发现新版本 v${st.latestVersion || ''}（当前 v${st.currentVersion || ''}）`,
             download: (st) => `正在下载 v${st.latestVersion || ''}…`,
             verify: (st) => `正在校验 v${st.latestVersion || ''} 更新包…`,
             backup: () => '正在备份当前版本…',
-            install: () => '正在替换插件文件并同步规则…',
-            recover: () => '安装异常，正在自动回滚…',
-            installed: (st) => `更新成功${st.currentVersion ? ` v${st.currentVersion}` : ''}`,
-            reloading: () => '正在重启面板服务并加载新版本…',
+            install: () => '正在更新插件文件并同步规则…',
+            recover: () => '安装出错，正在回滚…',
+            installed: (st) => `更新完成${st.currentVersion ? ` v${st.currentVersion}` : ''}`,
+            reloading: () => '正在重启面板加载新版本…',
             errorCheck: () => '检查更新失败',
-            errorInstall: () => '更新安装失败',
+            errorInstall: () => '安装更新失败',
             errorRequest: () => '更新请求失败',
             errorReloadTimeout: () => '等待面板重启超时',
             fallback: () => '准备检查更新…',
           },
-          updateReloadCountdown: (sec) => `${sec} 秒后自动重新加载…`,
-          updateReloadTimeoutDetail: '请重新打开 Antigravity Rail 侧边栏面板以加载新版本。',
-          updateTagFallback: '当前仓库尚未发布 Release，已自动回退至最新稳定标签。',
+          updateReloadCountdown: (sec) => `${sec} 秒后自动刷新…`,
+          updateReloadTimeoutDetail: '请重新打开 Antigravity Rail 面板加载新版本。',
+          updateTagFallback: '未找到正式 Release，已改用最新稳定标签。',
           updateUnknownError: '未知错误',
           updateDownloaded: (mb) => `已下载 ${mb}`,
           updateVersionPair: (cur, latest) => `当前 v${cur} → 最新 v${latest}`,
@@ -1340,7 +1499,7 @@
           updateActionRetry: '重试',
           changelogLoading: '正在读取变更日志…',
           changelogVersion: (v) => `当前版本 v${v}`,
-          changelogEmpty: '暂无本地变更日志记录。',
+          changelogEmpty: '暂无变更日志。',
           changelogFail: (msg) => `读取变更日志失败：${msg}`,
         },
         en: {
@@ -1351,8 +1510,15 @@
           langSwitch: '中文',
           langSwitchTooltip: '切换为中文界面',
           loading: 'Loading…',
-          subtitle: 'Manage chunked writes, responsive replies, and user-language tool summaries in one place. Disabling a module removes its AGENTS.md section; Hook toggles apply live.',
-          cacheHint: '<strong>Cache note:</strong> Toggling modules or presets rewrites <code>AGENTS.md</code>, which invalidates the prompt prefix cache mid-chat. Pick your settings before starting a new conversation.',
+          subtitle: 'Manage chunked writes, responsive replies, and user-language tool summaries in one place. Stage toggles and presets, then click Apply to write changes.',
+          cacheHint: '<strong>Cache note:</strong> Clicking Apply rewrites <code>AGENTS.md</code>, which invalidates the prompt prefix cache mid-chat. Stage all your changes and apply before starting a new conversation.',
+          applyBarAria: 'Apply settings',
+          applyBarSynced: 'All settings applied',
+          applyBarPending: (n) => (n === 1 ? '1 unsaved change' : `${n} unsaved changes`),
+          applyChanges: 'Apply',
+          applyingBtn: 'Applying…',
+          discardChanges: 'Discard',
+          tagPending: 'Pending',
           tabsAria: 'Guardrail modules',
           tabWriteGuard: 'Write Guard',
           tabResponsive: 'Responsive',
@@ -1388,7 +1554,9 @@
           close: 'Close',
           activeBadge: (n) => `${n}/3 Active`,
           pillActive: '● Active',
-          pillSwitch: 'Use',
+          pillPending: '● Pending',
+          pillCurrent: 'Active',
+          pillSelect: 'Select',
           metricSoftTarget: 'Per-Write Target',
           metricWarnWrite: 'Single-Write Limit',
           metricWarnEdit: 'edit_file Combined Limit',
@@ -1405,58 +1573,28 @@
           },
           writeMasterOn: (label) => `Enabled (${label}). Rules and oversize detection are active`,
           writeMasterOff: 'Disabled. Removed from AGENTS.md and paused oversize detection',
+          writeMasterPendingOn: (label) => `Pending enable (${label}). Writes to AGENTS.md on Apply`,
+          writeMasterPendingOff: 'Pending disable. Will be removed from AGENTS.md on Apply',
           writeHookOn: 'Reminds the model on the next turn after an oversize write completes',
           writeHookOff: 'Disabled. Counts oversize writes without injecting reminders',
           respMasterOn: (label) => `Enabled (${label}). Enforces opening replies and progress updates`,
           respMasterOff: 'Disabled. Removed from AGENTS.md and paused Responsive Hook',
+          respMasterPendingOn: (label) => `Pending enable (${label}). Writes to AGENTS.md on Apply`,
+          respMasterPendingOff: 'Pending disable. Will be removed from AGENTS.md on Apply',
           respHookOn: (n) => `Same-turn reminder after ${n} consecutive silent calls (resets per streak) or unlinked known files; next-turn reminder after a silent opener`,
           respHookOff: 'Disabled. Enforced by AGENTS.md rules only without Hook injection',
           localeMasterOn: "Enabled. Keeps step titles, focus status, and command summaries in the user's language",
           localeMasterOff: 'Disabled. Removed from AGENTS.md and paused Tool Locale Hook',
+          localeMasterPendingOn: 'Pending enable. Writes to AGENTS.md on Apply',
+          localeMasterPendingOff: 'Pending disable. Will be removed from AGENTS.md on Apply',
           localeHookOn: 'Injects one same-turn reminder when English-only summaries appear in a non-Latin chat',
           localeHookOff: 'Disabled. Enforced by AGENTS.md rules only without same-turn injection',
-          writePresetPending: (id) => `Switching to ${id}-line preset…`,
-          writePresetDone: (label) => `Write Guard switched to ${label} (AGENTS.md synced)`,
-          respPresetPending: (n) => `Switching silent threshold to ${n} calls…`,
-          respPresetDone: (label) => `Responsive threshold switched to ${label}`,
-          toggles: {
-            writeEnabled: {
-              onPending: 'Enabling Write Guard…',
-              offPending: 'Disabling Write Guard…',
-              onDone: 'Write Guard enabled (AGENTS.md synced)',
-              offDone: 'Write Guard disabled (section removed)',
-            },
-            writeHook: {
-              onPending: 'Enabling post-write reminder Hook…',
-              offPending: 'Disabling post-write reminder Hook…',
-              onDone: 'Post-write reminder Hook enabled',
-              offDone: 'Post-write reminder Hook disabled (stats only)',
-            },
-            respEnabled: {
-              onPending: 'Enabling Responsive Mode…',
-              offPending: 'Disabling Responsive Mode…',
-              onDone: 'Responsive Mode enabled (AGENTS.md synced)',
-              offDone: 'Responsive Mode disabled (section removed)',
-            },
-            respHook: {
-              onPending: 'Enabling Responsive Hook…',
-              offPending: 'Disabling Responsive Hook…',
-              onDone: 'Responsive correction Hook enabled',
-              offDone: 'Responsive Hook disabled (rules only)',
-            },
-            localeEnabled: {
-              onPending: 'Enabling Tool Locale…',
-              offPending: 'Disabling Tool Locale…',
-              onDone: 'Tool Locale enabled (AGENTS.md synced)',
-              offDone: 'Tool Locale disabled (section removed)',
-            },
-            localeHook: {
-              onPending: 'Enabling Tool Locale Hook…',
-              offPending: 'Disabling Tool Locale Hook…',
-              onDone: 'Tool Locale same-turn Hook enabled',
-              offDone: 'Tool Locale Hook disabled (rules only)',
-            },
-          },
+          applyingChanges: 'Applying changes and syncing AGENTS.md…',
+          applySuccess: (n) =>
+            n === 1
+              ? 'Applied 1 change (AGENTS.md synced)'
+              : `Applied ${n} changes (AGENTS.md synced)`,
+          discardDone: 'Discarded unsaved changes',
           noTriggerYet: 'No triggers recorded yet',
           eventLabels: {
             write_oversize: 'Oversize',
@@ -1512,6 +1650,10 @@
       const badgeEl = document.getElementById('activeBadge');
       const checkUpdateBtn = document.getElementById('checkUpdateBtn');
       const langToggleBtn = document.getElementById('langToggleBtn');
+      const applyBarEl = document.getElementById('applyBar');
+      const applyBarTextEl = document.getElementById('applyBarText');
+      const discardChangesBtn = document.getElementById('discardChangesBtn');
+      const applyChangesBtn = document.getElementById('applyChangesBtn');
       const tabButtons = Array.from(document.querySelectorAll('.tab-btn'));
       const tabPanels = {
         writeGuard: document.getElementById('panelWriteGuard'),
@@ -1523,25 +1665,57 @@
         responsive: document.getElementById('dotResponsive'),
         toolLocale: document.getElementById('dotToolLocale'),
       };
+      const tabPendingDots = {
+        writeGuard: document.getElementById('pendingWriteGuard'),
+        responsive: document.getElementById('pendingResponsive'),
+        toolLocale: document.getElementById('pendingToolLocale'),
+      };
 
-      const writeEnabledToggle = document.getElementById('writeEnabledToggle');
+      const toggleControls = {
+        writeMaster: {
+          card: document.getElementById('writeMasterCard'),
+          pending: document.getElementById('writeMasterPending'),
+          toggle: document.getElementById('writeEnabledToggle'),
+        },
+        writeHook: {
+          card: document.getElementById('writeHookCard'),
+          pending: document.getElementById('writeHookPending'),
+          toggle: document.getElementById('writeHookToggle'),
+        },
+        respMaster: {
+          card: document.getElementById('respMasterCard'),
+          pending: document.getElementById('respMasterPending'),
+          toggle: document.getElementById('respEnabledToggle'),
+        },
+        respHook: {
+          card: document.getElementById('respHookCard'),
+          pending: document.getElementById('respHookPending'),
+          toggle: document.getElementById('respHookToggle'),
+        },
+        localeMaster: {
+          card: document.getElementById('localeMasterCard'),
+          pending: document.getElementById('localeMasterPending'),
+          toggle: document.getElementById('localeEnabledToggle'),
+        },
+        localeHook: {
+          card: document.getElementById('localeHookCard'),
+          pending: document.getElementById('localeHookPending'),
+          toggle: document.getElementById('localeHookToggle'),
+        },
+      };
+
       const writeMasterDescEl = document.getElementById('writeMasterDesc');
       const writeModuleBody = document.getElementById('writeModuleBody');
       const writePresetListEl = document.getElementById('writePresetList');
-      const writeHookToggle = document.getElementById('writeHookToggle');
       const writeHookDescEl = document.getElementById('writeHookDesc');
 
-      const respEnabledToggle = document.getElementById('respEnabledToggle');
       const respMasterDescEl = document.getElementById('respMasterDesc');
       const respModuleBody = document.getElementById('respModuleBody');
       const respPresetListEl = document.getElementById('respPresetList');
-      const respHookToggle = document.getElementById('respHookToggle');
       const respHookDescEl = document.getElementById('respHookDesc');
 
-      const localeEnabledToggle = document.getElementById('localeEnabledToggle');
       const localeMasterDescEl = document.getElementById('localeMasterDesc');
       const localeModuleBody = document.getElementById('localeModuleBody');
-      const localeHookToggle = document.getElementById('localeHookToggle');
       const localeHookDescEl = document.getElementById('localeHookDesc');
 
       const statEls = {
@@ -1556,16 +1730,185 @@
       const statusDotEl = document.getElementById('statusDot');
       const statusMsgEl = document.getElementById('statusMsg');
 
-      let busy = false;
-      let loading = false;
-      let activeTab = 'writeGuard';
-      let lastPanelState = null;
-      let lastSettingsSnapshot = '';
-      let currentSettings = {
+      const DEFAULT_CLIENT_SETTINGS = {
         writeGuard: { enabled: true, presetId: '500', hookEnabled: true },
         responsive: { enabled: true, silentThreshold: 5, hookEnabled: true },
         toolLocale: { enabled: true, hookEnabled: true },
       };
+
+      const cloneSettings = (settings) => ({
+        writeGuard: {
+          enabled: Boolean(settings.writeGuard.enabled),
+          presetId: String(settings.writeGuard.presetId),
+          hookEnabled: Boolean(settings.writeGuard.hookEnabled),
+        },
+        responsive: {
+          enabled: Boolean(settings.responsive.enabled),
+          silentThreshold: Number(settings.responsive.silentThreshold),
+          hookEnabled: Boolean(settings.responsive.hookEnabled),
+        },
+        toolLocale: {
+          enabled: Boolean(settings.toolLocale.enabled),
+          hookEnabled: Boolean(settings.toolLocale.hookEnabled),
+        },
+      });
+
+      const mergeSettings = (applied, patch) => ({
+        writeGuard: { ...applied.writeGuard, ...(patch.writeGuard || {}) },
+        responsive: { ...applied.responsive, ...(patch.responsive || {}) },
+        toolLocale: { ...applied.toolLocale, ...(patch.toolLocale || {}) },
+      });
+
+      const pruneDraftPatch = (rawPatch, applied, state) => {
+        if (!rawPatch || typeof rawPatch !== 'object' || Array.isArray(rawPatch)) {
+          return {};
+        }
+
+        const validWriteIds = new Set((state?.writePresets || []).map((preset) => String(preset.id)));
+        const validRespThresholds = new Set(
+          (state?.responsivePresets || []).map((preset) => Number(preset.threshold)),
+        );
+        const nextPatch = {};
+
+        const stageField = (moduleKey, fieldKey, value) => {
+          if (value === applied[moduleKey][fieldKey]) return;
+          if (!nextPatch[moduleKey]) nextPatch[moduleKey] = {};
+          nextPatch[moduleKey][fieldKey] = value;
+        };
+
+        const wg = rawPatch.writeGuard;
+        if (wg && typeof wg === 'object' && !Array.isArray(wg)) {
+          if (typeof wg.enabled === 'boolean') stageField('writeGuard', 'enabled', wg.enabled);
+          if (typeof wg.hookEnabled === 'boolean') stageField('writeGuard', 'hookEnabled', wg.hookEnabled);
+          if (wg.presetId !== undefined) {
+            const presetKey = String(wg.presetId);
+            if (validWriteIds.has(presetKey)) stageField('writeGuard', 'presetId', presetKey);
+          }
+        }
+
+        const resp = rawPatch.responsive;
+        if (resp && typeof resp === 'object' && !Array.isArray(resp)) {
+          if (typeof resp.enabled === 'boolean') stageField('responsive', 'enabled', resp.enabled);
+          if (typeof resp.hookEnabled === 'boolean') stageField('responsive', 'hookEnabled', resp.hookEnabled);
+          if (resp.silentThreshold !== undefined) {
+            const threshold = Number(resp.silentThreshold);
+            if (validRespThresholds.has(threshold)) {
+              stageField('responsive', 'silentThreshold', threshold);
+            }
+          }
+        }
+
+        const locale = rawPatch.toolLocale;
+        if (locale && typeof locale === 'object' && !Array.isArray(locale)) {
+          if (typeof locale.enabled === 'boolean') stageField('toolLocale', 'enabled', locale.enabled);
+          if (typeof locale.hookEnabled === 'boolean') {
+            stageField('toolLocale', 'hookEnabled', locale.hookEnabled);
+          }
+        }
+
+        return nextPatch;
+      };
+
+      const computePatchDiff = (patch) => {
+        const wg = patch.writeGuard || {};
+        const resp = patch.responsive || {};
+        const locale = patch.toolLocale || {};
+
+        const wgEnabled = 'enabled' in wg;
+        const wgPreset = 'presetId' in wg;
+        const wgHook = 'hookEnabled' in wg;
+        const respEnabled = 'enabled' in resp;
+        const respThreshold = 'silentThreshold' in resp;
+        const respHook = 'hookEnabled' in resp;
+        const localeEnabled = 'enabled' in locale;
+        const localeHook = 'hookEnabled' in locale;
+
+        const changeCount = [
+          wgEnabled,
+          wgPreset,
+          wgHook,
+          respEnabled,
+          respThreshold,
+          respHook,
+          localeEnabled,
+          localeHook,
+        ].filter(Boolean).length;
+
+        return {
+          writeGuard: {
+            enabled: wgEnabled,
+            presetId: wgPreset,
+            hookEnabled: wgHook,
+            any: wgEnabled || wgPreset || wgHook,
+          },
+          responsive: {
+            enabled: respEnabled,
+            silentThreshold: respThreshold,
+            hookEnabled: respHook,
+            any: respEnabled || respThreshold || respHook,
+          },
+          toolLocale: {
+            enabled: localeEnabled,
+            hookEnabled: localeHook,
+            any: localeEnabled || localeHook,
+          },
+          changeCount,
+          hasChanges: changeCount > 0,
+        };
+      };
+
+      const clearPersistedDraft = () => {
+        try {
+          window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+        } catch {
+          // 忽略禁用存储环境下的异常
+        }
+      };
+
+      const writePersistedDraft = (patch) => {
+        try {
+          window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(patch));
+        } catch {
+          // 忽略禁用存储环境下的异常
+        }
+      };
+
+      const syncPersistedDraft = (diff = computePatchDiff(draftPatch)) => {
+        if (diff.hasChanges) {
+          writePersistedDraft(draftPatch);
+        } else {
+          clearPersistedDraft();
+        }
+      };
+
+      const readPersistedDraftPatch = (applied, state) => {
+        let raw = null;
+        try {
+          const text = window.localStorage.getItem(DRAFT_STORAGE_KEY);
+          if (!text) return {};
+          raw = JSON.parse(text);
+        } catch {
+          clearPersistedDraft();
+          return {};
+        }
+        const pruned = pruneDraftPatch(raw, applied, state);
+        if (!computePatchDiff(pruned).hasChanges) {
+          clearPersistedDraft();
+          return {};
+        }
+        return pruned;
+      };
+
+      let busy = false;
+      let applying = false;
+      let loading = false;
+      let stateEpoch = 0;
+      let activeTab = 'writeGuard';
+      let lastPanelState = null;
+      let lastSettingsSnapshot = '';
+      let appliedSettings = cloneSettings(DEFAULT_CLIENT_SETTINGS);
+      let draftPatch = {};
+      const getEffectiveSettings = () => mergeSettings(appliedSettings, draftPatch);
       let lastStats = {
         writeOversizeCount: 0,
         writeReminderCount: 0,
@@ -1574,6 +1917,7 @@
         recentEvents: [],
       };
       let statusKind = '';
+      let statusSource = '';
       let statusTimer = null;
       let lastStatusFactory = () => dict().loadingSettings;
 
@@ -1623,28 +1967,40 @@
         }
       };
 
-      const syncInteractiveState = () => {
-        writeEnabledToggle.disabled = busy;
-        respEnabledToggle.disabled = busy;
-        localeEnabledToggle.disabled = busy;
+      const syncInteractiveState = (diff = computePatchDiff(draftPatch)) => {
+        const d = dict();
+        const effective = getEffectiveSettings();
 
-        const wgOff = !currentSettings.writeGuard.enabled;
+        applyBarEl.classList.toggle('is-dirty', diff.hasChanges);
+        applyBarTextEl.textContent = diff.hasChanges
+          ? d.applyBarPending(diff.changeCount)
+          : d.applyBarSynced;
+        discardChangesBtn.hidden = !diff.hasChanges;
+        discardChangesBtn.disabled = busy || !diff.hasChanges;
+        applyChangesBtn.disabled = busy || !diff.hasChanges;
+        applyChangesBtn.textContent = applying ? d.applyingBtn : d.applyChanges;
+
+        toggleControls.writeMaster.toggle.disabled = busy;
+        toggleControls.respMaster.toggle.disabled = busy;
+        toggleControls.localeMaster.toggle.disabled = busy;
+
+        const wgOff = !effective.writeGuard.enabled;
         writeModuleBody.classList.toggle('is-disabled', wgOff);
         for (const btn of writePresetListEl.querySelectorAll('button')) {
           btn.disabled = busy || wgOff;
         }
-        writeHookToggle.disabled = busy || wgOff;
+        toggleControls.writeHook.toggle.disabled = busy || wgOff;
 
-        const respOff = !currentSettings.responsive.enabled;
+        const respOff = !effective.responsive.enabled;
         respModuleBody.classList.toggle('is-disabled', respOff);
         for (const btn of respPresetListEl.querySelectorAll('button')) {
           btn.disabled = busy || respOff;
         }
-        respHookToggle.disabled = busy || respOff;
+        toggleControls.respHook.toggle.disabled = busy || respOff;
 
-        const localeOff = !currentSettings.toolLocale.enabled;
+        const localeOff = !effective.toolLocale.enabled;
         localeModuleBody.classList.toggle('is-disabled', localeOff);
-        localeHookToggle.disabled = busy || localeOff;
+        toggleControls.localeHook.toggle.disabled = busy || localeOff;
 
         const totalStats =
           lastStats.writeOversizeCount +
@@ -1660,16 +2016,18 @@
           statusTimer = null;
         }
         statusKind = '';
+        statusSource = '';
         lastStatusFactory = null;
         statusRowEl.hidden = true;
       };
 
-      const setStatus = (textOrFactory, kind = '') => {
+      const setStatus = (textOrFactory, kind = '', source = 'action') => {
         if (statusTimer !== null) {
           clearTimeout(statusTimer);
           statusTimer = null;
         }
         statusKind = kind;
+        statusSource = source;
         lastStatusFactory = typeof textOrFactory === 'function' ? textOrFactory : () => textOrFactory;
         statusMsgEl.textContent = lastStatusFactory();
         statusMsgEl.className = kind ? `status-msg ${kind}` : 'status-msg';
@@ -1746,44 +2104,78 @@
         renderRecentTriggers();
       };
 
-      const render = (state) => {
-        lastPanelState = state;
-        lastSettingsSnapshot = buildSettingsSnapshot(state);
-        currentSettings = state.settings;
+      const syncToggleControl = (control, checked, isDirty) => {
+        control.card.classList.toggle('is-dirty', isDirty);
+        control.pending.hidden = !isDirty;
+        control.toggle.setAttribute('aria-checked', String(checked));
+      };
+
+      const describePresetCard = (isSelected, isApplied, d) => {
+        const isPending = isSelected && !isApplied;
+        const isCurrentApplied = !isSelected && isApplied;
+        let pillText = d.pillSelect;
+        if (isPending) pillText = d.pillPending;
+        else if (isSelected) pillText = d.pillActive;
+        else if (isCurrentApplied) pillText = d.pillCurrent;
+        return {
+          className: `preset-card${isPending ? ' is-pending' : ''}${isCurrentApplied ? ' is-current-applied' : ''}`,
+          pillText,
+        };
+      };
+
+      const renderSettings = (diff = computePatchDiff(draftPatch)) => {
+        if (!lastPanelState) return;
+        const state = lastPanelState;
         const d = dict();
-        const { writeGuard, responsive, toolLocale } = currentSettings;
+        const { writeGuard, responsive, toolLocale } = getEffectiveSettings();
 
         if (typeof state.version === 'string' && state.version) {
           versionTagEl.textContent = `v${state.version}`;
         }
 
-        const enabledCount = [writeGuard.enabled, responsive.enabled, toolLocale.enabled].filter(Boolean).length;
-        badgeEl.textContent = d.activeBadge(enabledCount);
+        const appliedEnabledCount = [
+          appliedSettings.writeGuard.enabled,
+          appliedSettings.responsive.enabled,
+          appliedSettings.toolLocale.enabled,
+        ].filter(Boolean).length;
+        badgeEl.textContent = d.activeBadge(appliedEnabledCount);
 
         tabDots.writeGuard.className = writeGuard.enabled ? 'tab-dot on' : 'tab-dot';
         tabDots.responsive.className = responsive.enabled ? 'tab-dot on' : 'tab-dot';
         tabDots.toolLocale.className = toolLocale.enabled ? 'tab-dot on' : 'tab-dot';
+        tabPendingDots.writeGuard.hidden = !diff.writeGuard.any;
+        tabPendingDots.responsive.hidden = !diff.responsive.any;
+        tabPendingDots.toolLocale.hidden = !diff.toolLocale.any;
 
-        const activeWriteCopy = getWritePresetCopy(state.activeWritePreset);
-        writeEnabledToggle.setAttribute('aria-checked', String(writeGuard.enabled));
+        const selectedWritePreset =
+          state.writePresets.find((preset) => preset.id === writeGuard.presetId) ||
+          state.activeWritePreset;
+        const activeWriteCopy = getWritePresetCopy(selectedWritePreset);
+        syncToggleControl(toggleControls.writeMaster, writeGuard.enabled, diff.writeGuard.enabled);
         writeMasterDescEl.textContent = writeGuard.enabled
-          ? d.writeMasterOn(activeWriteCopy.label)
-          : d.writeMasterOff;
-        writeHookToggle.setAttribute('aria-checked', String(writeGuard.hookEnabled));
+          ? diff.writeGuard.enabled || diff.writeGuard.presetId
+            ? d.writeMasterPendingOn(activeWriteCopy.label)
+            : d.writeMasterOn(activeWriteCopy.label)
+          : diff.writeGuard.enabled
+            ? d.writeMasterPendingOff
+            : d.writeMasterOff;
+        syncToggleControl(toggleControls.writeHook, writeGuard.hookEnabled, diff.writeGuard.hookEnabled);
         writeHookDescEl.textContent = writeGuard.hookEnabled ? d.writeHookOn : d.writeHookOff;
 
         writePresetListEl.innerHTML = '';
         for (const preset of state.writePresets) {
-          const isActive = preset.id === writeGuard.presetId;
+          const isSelected = preset.id === writeGuard.presetId;
+          const isApplied = preset.id === appliedSettings.writeGuard.presetId;
+          const cardState = describePresetCard(isSelected, isApplied, d);
           const presetCopy = getWritePresetCopy(preset);
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = 'preset-card';
-          btn.setAttribute('aria-pressed', String(isActive));
+          btn.className = cardState.className;
+          btn.setAttribute('aria-pressed', String(isSelected));
           btn.innerHTML = `
             <div class="card-top">
               <span class="card-title">${presetCopy.label}</span>
-              <span class="action-pill">${isActive ? d.pillActive : d.pillSwitch}</span>
+              <span class="action-pill">${cardState.pillText}</span>
             </div>
             <p class="card-desc">${presetCopy.summary}</p>
             <div class="metrics">
@@ -1802,59 +2194,115 @@
             </div>
           `;
           btn.addEventListener('click', () => {
-            if (!writeGuard.enabled || preset.id === writeGuard.presetId) return;
-            patchSettings(
-              { writeGuard: { presetId: preset.id } },
-              () => dict().writePresetPending(preset.id),
-              (next) => () => dict().writePresetDone(getWritePresetCopy(next.activeWritePreset).label),
-            );
+            const current = getEffectiveSettings();
+            if (!current.writeGuard.enabled || preset.id === current.writeGuard.presetId) {
+              return;
+            }
+            setDraftField('writeGuard', 'presetId', preset.id);
           });
           writePresetListEl.appendChild(btn);
         }
 
-        const activeRespCopy = getRespPresetCopy(state.activeResponsivePreset);
-        respEnabledToggle.setAttribute('aria-checked', String(responsive.enabled));
+        const selectedRespPreset =
+          state.responsivePresets.find((preset) => preset.threshold === responsive.silentThreshold) ||
+          state.activeResponsivePreset;
+        const activeRespCopy = getRespPresetCopy(selectedRespPreset);
+        syncToggleControl(toggleControls.respMaster, responsive.enabled, diff.responsive.enabled);
         respMasterDescEl.textContent = responsive.enabled
-          ? d.respMasterOn(activeRespCopy.label)
-          : d.respMasterOff;
-        respHookToggle.setAttribute('aria-checked', String(responsive.hookEnabled));
+          ? diff.responsive.enabled || diff.responsive.silentThreshold
+            ? d.respMasterPendingOn(activeRespCopy.label)
+            : d.respMasterOn(activeRespCopy.label)
+          : diff.responsive.enabled
+            ? d.respMasterPendingOff
+            : d.respMasterOff;
+        syncToggleControl(toggleControls.respHook, responsive.hookEnabled, diff.responsive.hookEnabled);
         respHookDescEl.textContent = responsive.hookEnabled
           ? d.respHookOn(responsive.silentThreshold)
           : d.respHookOff;
 
         respPresetListEl.innerHTML = '';
         for (const preset of state.responsivePresets) {
-          const isActive = preset.threshold === responsive.silentThreshold;
+          const isSelected = preset.threshold === responsive.silentThreshold;
+          const isApplied = preset.threshold === appliedSettings.responsive.silentThreshold;
+          const cardState = describePresetCard(isSelected, isApplied, d);
           const presetCopy = getRespPresetCopy(preset);
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = 'preset-card';
-          btn.setAttribute('aria-pressed', String(isActive));
+          btn.className = cardState.className;
+          btn.setAttribute('aria-pressed', String(isSelected));
           btn.innerHTML = `
             <div class="card-top">
               <span class="card-title">${presetCopy.label}</span>
-              <span class="action-pill">${isActive ? d.pillActive : d.pillSwitch}</span>
+              <span class="action-pill">${cardState.pillText}</span>
             </div>
             <p class="card-desc">${presetCopy.summary}</p>
           `;
           btn.addEventListener('click', () => {
-            if (!responsive.enabled || preset.threshold === responsive.silentThreshold) return;
-            patchSettings(
-              { responsive: { silentThreshold: preset.threshold } },
-              () => dict().respPresetPending(preset.threshold),
-              (next) => () => dict().respPresetDone(getRespPresetCopy(next.activeResponsivePreset).label),
-            );
+            const current = getEffectiveSettings();
+            if (!current.responsive.enabled || preset.threshold === current.responsive.silentThreshold) {
+              return;
+            }
+            setDraftField('responsive', 'silentThreshold', preset.threshold);
           });
           respPresetListEl.appendChild(btn);
         }
 
-        localeEnabledToggle.setAttribute('aria-checked', String(toolLocale.enabled));
-        localeMasterDescEl.textContent = toolLocale.enabled ? d.localeMasterOn : d.localeMasterOff;
-        localeHookToggle.setAttribute('aria-checked', String(toolLocale.hookEnabled));
+        syncToggleControl(toggleControls.localeMaster, toolLocale.enabled, diff.toolLocale.enabled);
+        localeMasterDescEl.textContent = toolLocale.enabled
+          ? diff.toolLocale.enabled
+            ? d.localeMasterPendingOn
+            : d.localeMasterOn
+          : diff.toolLocale.enabled
+            ? d.localeMasterPendingOff
+            : d.localeMasterOff;
+        syncToggleControl(toggleControls.localeHook, toolLocale.hookEnabled, diff.toolLocale.hookEnabled);
         localeHookDescEl.textContent = toolLocale.hookEnabled ? d.localeHookOn : d.localeHookOff;
 
+        syncInteractiveState(diff);
+      };
+
+      const refreshStatsOnly = (state) => {
+        lastPanelState = state;
         renderStats(state.stats);
         syncInteractiveState();
+      };
+
+      const render = (state) => {
+        lastPanelState = state;
+        lastSettingsSnapshot = buildSettingsSnapshot(state);
+        renderStats(state.stats);
+        renderSettings();
+      };
+
+      const setDraftField = (moduleKey, fieldKey, value) => {
+        if (busy || !lastPanelState) return;
+        const currentEffective = getEffectiveSettings();
+        if (currentEffective[moduleKey][fieldKey] === value) return;
+
+        const nextPatch = {
+          ...(draftPatch.writeGuard ? { writeGuard: { ...draftPatch.writeGuard } } : {}),
+          ...(draftPatch.responsive ? { responsive: { ...draftPatch.responsive } } : {}),
+          ...(draftPatch.toolLocale ? { toolLocale: { ...draftPatch.toolLocale } } : {}),
+        };
+        if (value === appliedSettings[moduleKey][fieldKey]) {
+          if (nextPatch[moduleKey]) {
+            delete nextPatch[moduleKey][fieldKey];
+            if (Object.keys(nextPatch[moduleKey]).length === 0) {
+              delete nextPatch[moduleKey];
+            }
+          }
+        } else {
+          if (!nextPatch[moduleKey]) nextPatch[moduleKey] = {};
+          nextPatch[moduleKey][fieldKey] = value;
+        }
+
+        draftPatch = nextPatch;
+        const diff = computePatchDiff(draftPatch);
+        syncPersistedDraft(diff);
+        if (statusKind === 'ok' || statusKind === 'err') {
+          clearStatus();
+        }
+        renderSettings(diff);
       };
 
       const runMutation = async (pendingFactory, action, onSuccess, failFormatter) => {
@@ -1871,10 +2319,10 @@
           errorMessage = err.message;
         } finally {
           busy = false;
+          applying = false;
         }
 
         if (nextState) {
-          render(nextState);
           onSuccess(nextState);
           return;
         }
@@ -1883,42 +2331,80 @@
         setStatus(() => failFormatter(errorMessage), 'err');
       };
 
-      const patchSettings = (patch, pendingFactory, successFactory) =>
-        runMutation(
-          pendingFactory,
-          () => postJson('/api/settings', patch),
-          (state) => setStatus(successFactory(state), 'ok'),
+      const applyDraftSettings = () => {
+        const diff = computePatchDiff(draftPatch);
+        if (busy || !diff.hasChanges) return;
+        const appliedCount = diff.changeCount;
+        const payload = JSON.parse(JSON.stringify(draftPatch));
+        // 递增代次以废弃飞行中的旧轮询响应，避免旧状态覆盖刚应用的配置
+        stateEpoch += 1;
+        applying = true;
+        return runMutation(
+          () => dict().applyingChanges,
+          () => postJson('/api/settings', payload),
+          (nextState) => {
+            stateEpoch += 1;
+            appliedSettings = cloneSettings(nextState.settings);
+            draftPatch = {};
+            clearPersistedDraft();
+            render(nextState);
+            setStatus(() => dict().applySuccess(appliedCount), 'ok');
+          },
           (msg) => dict().updateSettingsFail(msg),
         );
+      };
+
+      const discardDraftSettings = () => {
+        if (busy || !computePatchDiff(draftPatch).hasChanges) return;
+        draftPatch = {};
+        clearPersistedDraft();
+        renderSettings();
+        setStatus(() => dict().discardDone, 'ok');
+      };
 
       const resetStats = () => {
         if (resetStatsBtn.disabled) return;
         return runMutation(
           null,
           () => postJson('/api/stats/reset', {}),
-          () => setStatus(() => dict().statsResetDone, 'ok'),
+          (nextState) => {
+            refreshStatsOnly(nextState);
+            setStatus(() => dict().statsResetDone, 'ok');
+          },
           (msg) => dict().resetStatsFail(msg),
         );
+      };
+
+      const syncServerState = (state, isInitial) => {
+        appliedSettings = cloneSettings(state.settings);
+        if (isInitial) {
+          draftPatch = readPersistedDraftPatch(appliedSettings, state);
+          return;
+        }
+        draftPatch = pruneDraftPatch(draftPatch, appliedSettings, state);
+        syncPersistedDraft();
       };
 
       const loadState = async (silent = false) => {
         if (loading) return;
         loading = true;
+        const requestEpoch = stateEpoch;
         try {
           const res = await apiFetch('/api/state', { method: 'GET', cache: 'no-store' });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const state = await res.json();
+          if (requestEpoch !== stateEpoch || busy) return;
           const prevRecentSig = JSON.stringify(lastStats.recentEvents);
           const nextSettingsSnapshot = buildSettingsSnapshot(state);
-          if (!silent || !lastPanelState || nextSettingsSnapshot !== lastSettingsSnapshot) {
+          const isInitial = !lastPanelState;
+          if (!silent || isInitial || nextSettingsSnapshot !== lastSettingsSnapshot) {
+            syncServerState(state, isInitial);
             render(state);
           } else {
-            lastPanelState = state;
-            renderStats(state.stats);
-            syncInteractiveState();
+            refreshStatsOnly(state);
           }
           const nextRecentSig = JSON.stringify(lastStats.recentEvents);
-          if (!silent || statusKind === 'err') {
+          if (!silent || (statusKind === 'err' && statusSource === 'load')) {
             clearStatus();
           } else if (
             statusKind === 'ok' &&
@@ -1931,7 +2417,7 @@
         } catch (err) {
           if (!silent) {
             const msg = err.message;
-            setStatus(() => dict().loadStateFail(msg), 'err');
+            setStatus(() => dict().loadStateFail(msg), 'err', 'load');
           }
         } finally {
           loading = false;
@@ -2378,15 +2864,11 @@
         if (event.target === changelogDialog) closeChangelogDialog();
       });
 
-      const bindToggle = (el, moduleKey, fieldKey, copyKey) => {
+      const bindToggle = (el, moduleKey, fieldKey) => {
         el.addEventListener('click', () => {
-          if (fieldKey !== 'enabled' && !currentSettings[moduleKey].enabled) return;
-          const next = !currentSettings[moduleKey][fieldKey];
-          patchSettings(
-            { [moduleKey]: { [fieldKey]: next } },
-            () => (next ? dict().toggles[copyKey].onPending : dict().toggles[copyKey].offPending),
-            () => () => (next ? dict().toggles[copyKey].onDone : dict().toggles[copyKey].offDone),
-          );
+          const current = getEffectiveSettings();
+          if (fieldKey !== 'enabled' && !current[moduleKey].enabled) return;
+          setDraftField(moduleKey, fieldKey, !current[moduleKey][fieldKey]);
         });
       };
 
@@ -2394,12 +2876,15 @@
         btn.addEventListener('click', () => selectTab(btn.dataset.tab));
       }
 
-      bindToggle(writeEnabledToggle, 'writeGuard', 'enabled', 'writeEnabled');
-      bindToggle(writeHookToggle, 'writeGuard', 'hookEnabled', 'writeHook');
-      bindToggle(respEnabledToggle, 'responsive', 'enabled', 'respEnabled');
-      bindToggle(respHookToggle, 'responsive', 'hookEnabled', 'respHook');
-      bindToggle(localeEnabledToggle, 'toolLocale', 'enabled', 'localeEnabled');
-      bindToggle(localeHookToggle, 'toolLocale', 'hookEnabled', 'localeHook');
+      bindToggle(toggleControls.writeMaster.toggle, 'writeGuard', 'enabled');
+      bindToggle(toggleControls.writeHook.toggle, 'writeGuard', 'hookEnabled');
+      bindToggle(toggleControls.respMaster.toggle, 'responsive', 'enabled');
+      bindToggle(toggleControls.respHook.toggle, 'responsive', 'hookEnabled');
+      bindToggle(toggleControls.localeMaster.toggle, 'toolLocale', 'enabled');
+      bindToggle(toggleControls.localeHook.toggle, 'toolLocale', 'hookEnabled');
+
+      applyChangesBtn.addEventListener('click', applyDraftSettings);
+      discardChangesBtn.addEventListener('click', discardDraftSettings);
 
       resetStatsBtn.addEventListener('click', resetStats);
       checkUpdateBtn.addEventListener('click', openUpdateDialog);
