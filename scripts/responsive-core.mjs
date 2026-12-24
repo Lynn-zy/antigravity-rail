@@ -23,7 +23,7 @@ const LINE_SUFFIX_RE = /(?:#L\d+(?:-L?\d+)?|:\d+(?:-\d+)?)$/i;
 
 /** @type {string} 上一轮开场未先回话时在下一轮轮首注入的纠偏提醒 */
 export const REMINDER = `<${REMINDER_TAG}>
-Respond right away to what the user just said before any thinking or tool use, without opening with a generic one-word acknowledgment, and tell them directly what you plan to do next (or let them know first if you need to think). Then continue the work, and whenever you finish a phase or make a key finding, share with the user what you found and what you plan to do next before the next batch of tool calls.
+Respond right away to what the user just said before any thinking or tool use, without opening with a generic one-word acknowledgment, and tell them directly what you plan to do next (or let them know first if you need to think). Then continue the work, and whenever you finish a phase or make a key finding, share with the user what you found and what you plan to do next alongside the next batch of tool calls.
 </${REMINDER_TAG}>`;
 
 /**
@@ -32,7 +32,7 @@ Respond right away to what the user just said before any thinking or tool use, w
  * @returns {string} 注入给模型的系统提醒文本
  */
 export const buildSilentProgressReminder = (silentSteps) => `<${PROGRESS_REMINDER_TAG}>
-You have run ${silentSteps} consecutive tool-call steps without giving the user any visible progress update. Before your next tool call, briefly share what you have found so far and what you plan to do next, then continue working.
+UI visibility note (not a step limit — keep going until the task is complete): ${silentSteps} consecutive tool-call steps have run without a visible progress update. Alongside your next tool call(s), briefly share what you have found so far and what you plan to do next, then continue working. Do not skip remaining checks or wrap up early.
 </${PROGRESS_REMINDER_TAG}>`;
 
 /**

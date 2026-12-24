@@ -73,6 +73,7 @@ const createTempEnv = () => {
 
 test('首条用户消息与合规上一轮不触发提醒，开场空正文调用工具触发提醒', () => {
   assert.doesNotMatch(REMINDER, /[\u4e00-\u9fff]/);
+  assert.match(REMINDER, /alongside the next batch of tool calls/i);
   const ws = createTempEnv();
   try {
     const firstTurn = ws.writeTranscript([userInput('修一下登录页的报错')]);
@@ -107,6 +108,9 @@ test('同轮中途静默阈值档位（5 / 7 / 9）、并发工具计数口径�
     const progressMsg = buildSilentProgressReminder(7);
     assert.match(progressMsg, /<responsive-progress>/);
     assert.match(progressMsg, /\b7\b/);
+    assert.match(progressMsg, /not a step limit/i);
+    assert.match(progressMsg, /alongside your next tool call/i);
+    assert.match(progressMsg, /wrap up early/i);
     assert.doesNotMatch(progressMsg, /[\u4e00-\u9fff]/);
 
     // 单次 PLANNER_RESPONSE 并行调用 8 个工具仅计为 1 步，不触发 7 步静默阈值
