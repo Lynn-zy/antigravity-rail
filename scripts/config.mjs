@@ -17,20 +17,10 @@ const SHARED_WRITE_LIMITS = Object.freeze({
  * 分段写入三档阈值预设（Hook 超限检测与 AGENTS.md 常驻规则均由此派生）。
  */
 export const WRITE_PRESETS = Object.freeze({
-  '300': Object.freeze({
-    id: '300',
-    label: '300 lines · Conservative',
-    summary: 'Smaller writes per step for unstable networks or long contexts',
-    softTargetLines: 300,
-    warnWriteLines: 500,
-    warnWriteBytes: 28 * 1024,
-    warnEditCombinedLines: 600,
-    warnEditCombinedBytes: 36 * 1024,
-  }),
   '500': Object.freeze({
     id: '500',
-    label: '500 lines · Standard',
-    summary: 'Balanced default for typical source files with post-write reminders',
+    label: '500 lines · Conservative',
+    summary: 'Smaller writes per step for unstable networks or long contexts',
     softTargetLines: 500,
     warnWriteLines: 800,
     warnWriteBytes: 48 * 1024,
@@ -39,42 +29,52 @@ export const WRITE_PRESETS = Object.freeze({
   }),
   '700': Object.freeze({
     id: '700',
-    label: '700 lines · Relaxed',
-    summary: 'Higher per-write target for stable networks and longer single files',
+    label: '700 lines · Standard',
+    summary: 'Balanced default for typical source files with post-write reminders',
     softTargetLines: 700,
     warnWriteLines: 1100,
     warnWriteBytes: 64 * 1024,
     warnEditCombinedLines: 1200,
     warnEditCombinedBytes: 72 * 1024,
   }),
+  '900': Object.freeze({
+    id: '900',
+    label: '900 lines · Relaxed',
+    summary: 'Higher per-write target for stable networks and longer single files',
+    softTargetLines: 900,
+    warnWriteLines: 1400,
+    warnWriteBytes: 80 * 1024,
+    warnEditCombinedLines: 1500,
+    warnEditCombinedBytes: 88 * 1024,
+  }),
 });
 
-export const WRITE_PRESET_ORDER = Object.freeze(['700', '500', '300']);
-export const DEFAULT_WRITE_PRESET_ID = '500';
+export const WRITE_PRESET_ORDER = Object.freeze(['500', '700', '900']);
+export const DEFAULT_WRITE_PRESET_ID = '700';
 
 /**
  * 响应汇报中途静默阈值三档预设。
  */
 export const RESPONSIVE_PRESETS = Object.freeze({
-  3: Object.freeze({
-    threshold: 3,
-    label: '3 calls · Sensitive',
-    summary: 'Triggers after 3 consecutive silent tool-calling steps to restore visibility faster',
-  }),
   5: Object.freeze({
     threshold: 5,
-    label: '5 calls · Standard',
-    summary: 'Balanced default allowing a focused read/search phase before reminding',
+    label: '5 calls · Sensitive',
+    summary: 'Triggers after 5 consecutive silent tool-calling steps to restore visibility faster',
   }),
   7: Object.freeze({
     threshold: 7,
-    label: '7 calls · Relaxed',
+    label: '7 calls · Standard',
+    summary: 'Balanced default allowing a focused read/search phase before reminding',
+  }),
+  9: Object.freeze({
+    threshold: 9,
+    label: '9 calls · Relaxed',
     summary: 'Suited for deep investigations or large refactors with fewer interruptions',
   }),
 });
 
-export const RESPONSIVE_PRESET_ORDER = Object.freeze([3, 5, 7]);
-export const DEFAULT_RESPONSIVE_THRESHOLD = 5;
+export const RESPONSIVE_PRESET_ORDER = Object.freeze([5, 7, 9]);
+export const DEFAULT_RESPONSIVE_THRESHOLD = 7;
 
 export const DEFAULT_SETTINGS = Object.freeze({
   writeGuard: Object.freeze({
@@ -140,7 +140,7 @@ const normalizeSettings = (raw) => {
 
 /**
  * 根据分段写入档位 ID 与开关获取运行时完整阈值配置。
- * @param {string} [presetId] - 档位标识（'300' | '500' | '700'）
+ * @param {string} [presetId] - 档位标识（'500' | '700' | '900'）
  * @param {{ enabled?: boolean, hookEnabled?: boolean }} [options] - 可选开关覆盖
  * @returns {Record<string, unknown>} 合并公共常量后的分段写入运行时配置
  */

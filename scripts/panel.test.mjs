@@ -48,17 +48,22 @@ test('buildPanelState exposes all three modules, preset orders, and version', ()
       RESPONSIVE_PRESET_ORDER,
     );
     assert.equal(state.settings.writeGuard.enabled, true);
-    assert.equal(state.settings.writeGuard.presetId, '500');
-    assert.equal(state.settings.responsive.silentThreshold, 5);
+    assert.equal(state.settings.writeGuard.presetId, '700');
+    assert.equal(state.settings.responsive.silentThreshold, 7);
     assert.equal(state.settings.toolLocale.hookEnabled, true);
 
-    // 历史遗留档位（如旧版 2 或 6 次）读取时平滑回退至新默认值 5
+    // 历史遗留档位（如旧版 300 行或 3 次）读取时平滑回退至新默认值 700 / 7
     fs.writeFileSync(
       ws.configPath,
-      JSON.stringify({ responsive: { enabled: true, silentThreshold: 2, hookEnabled: true } }),
+      JSON.stringify({
+        writeGuard: { enabled: true, presetId: '300', hookEnabled: true },
+        responsive: { enabled: true, silentThreshold: 3, hookEnabled: true },
+      }),
       'utf8',
     );
-    assert.equal(readSettings({ configPath: ws.configPath }).responsive.silentThreshold, 5);
+    const fallback = readSettings({ configPath: ws.configPath });
+    assert.equal(fallback.writeGuard.presetId, '700');
+    assert.equal(fallback.responsive.silentThreshold, 7);
   } finally {
     ws.cleanup();
   }
@@ -70,14 +75,14 @@ test('handleUpdateSettings validates input, syncs AGENTS.md sections, and skips 
   try {
     assert.equal(handleUpdateSettings({}, opts).ok, false);
     assert.equal(handleUpdateSettings({ unknown: {} }, opts).ok, false);
-    assert.equal(handleUpdateSettings({ writeGuard: { presetId: '999' } }, opts).ok, false);
-    assert.equal(handleUpdateSettings({ responsive: { silentThreshold: 6 } }, opts).ok, false);
+    assert.equal(handleUpdateSettings({ writeGuard: { presetId: '300' } }, opts).ok, false);
+    assert.equal(handleUpdateSettings({ responsive: { silentThreshold: 3 } }, opts).ok, false);
     assert.equal(handleUpdateSettings({ toolLocale: { enabled: 'yes' } }, opts).ok, false);
 
-    // 1. 切换分段写入为 300 档，关闭响应汇报模块，关闭摘要中文 Hook
+    // 1. 切换分段写入为 500 档，关闭响应汇报模块，关闭摘要中文 Hook
     const first = handleUpdateSettings(
       {
-        writeGuard: { presetId: '300' },
+        writeGuard: { presetId: '500' },
         responsive: { enabled: false },
         toolLocale: { hookEnabled: false },
       },
@@ -88,14 +93,14 @@ test('handleUpdateSettings validates input, syncs AGENTS.md sections, and skips 
 
     const rules = fs.readFileSync(ws.rulesPath, 'utf8');
     assert.match(rules, /## Chunked Write Guard/);
-    assert.match(rules, /Target ≤ 300 lines per write/);
+    assert.match(rules, /Target ≤ 500 lines per write/);
     assert.doesNotMatch(rules, /## Reply First, Report Progress/);
     assert.match(rules, /## Match User's Language for Tool Summaries/);
     assert.doesNotMatch(rules, /[\u4e00-\u9fff]/);
 
     // 2. 重复提交相同配置不重写文件
     const mtimeBefore = fs.statSync(ws.rulesPath).mtimeMs;
-    const repeat = handleUpdateSettings({ writeGuard: { presetId: '300' } }, opts);
+    const repeat = handleUpdateSettings({ writeGuard: { presetId: '500' } }, opts);
     assert.equal(repeat.ok, true);
     assert.equal(repeat.changed, false);
     assert.equal(fs.statSync(ws.rulesPath).mtimeMs, mtimeBefore);
@@ -116,7 +121,7 @@ test('handleUpdateSettings validates input, syncs AGENTS.md sections, and skips 
 
     // 4. syncRulesFromSettings 保留已有配置不重置
     const synced = syncRulesFromSettings(opts);
-    assert.equal(synced.writeGuard.presetId, '300');
+    assert.equal(synced.writeGuard.presetId, '500');
     assert.equal(synced.writeGuard.enabled, false);
     assert.equal(readSettings({ configPath: ws.configPath }).toolLocale.hookEnabled, false);
   } finally {
@@ -481,7 +486,7 @@ test('panel stages cross-module changes without immediate POST and applies only 
     assert.equal(ui.getEl('discardChangesBtn').hidden, true);
     assert.equal(ui.getEl('applyBar').classList.contains('is-dirty'), false);
 
-    // 顺序为 700, 500, 300 -> 暂选 300 档，并关闭响应汇报主开关、关闭摘要语言 Hook
+    // 顺序为 500, 700, 900 -> 暂选 900 档，并关闭响应汇报主开关、关闭摘要语言 Hook
     ui.getEl('writePresetList').children[2].click();
     ui.getEl('respEnabledToggle').click();
     ui.getEl('localeHookToggle').click();
@@ -500,7 +505,7 @@ test('panel stages cross-module changes without immediate POST and applies only 
     const settingsPostsAfter = ui.requests.filter((request) => request.url === '/api/settings');
     assert.equal(settingsPostsAfter.length, 1);
     assert.deepEqual(settingsPostsAfter[0].body, {
-      writeGuard: { presetId: '300' },
+      writeGuard: { presetId: '900' },
       responsive: { enabled: false },
       toolLocale: { hookEnabled: false },
     });
@@ -508,7 +513,7 @@ test('panel stages cross-module changes without immediate POST and applies only 
     assert.equal(ui.getEl('applyChangesBtn').disabled, true);
     assert.equal(ui.getEl('discardChangesBtn').hidden, true);
     const persisted = readSettings({ configPath: ws.configPath });
-    assert.equal(persisted.writeGuard.presetId, '300');
+    assert.equal(persisted.writeGuard.presetId, '900');
     assert.equal(persisted.responsive.enabled, false);
     assert.equal(persisted.toolLocale.hookEnabled, false);
   } finally {
@@ -565,14 +570,14 @@ test('incremental draft preserves external server changes and ignores stale in-f
     ui.getEl('writePresetList').children[2].click();
     assert.match(ui.getEl('applyBarText').textContent, /1/);
 
-    // 外部修改 responsive 档位为 7，轮询后不应误标 responsive 为待应用
-    handleUpdateSettings({ responsive: { silentThreshold: 7 } }, serverOptions);
+    // 外部修改 responsive 档位为 9，轮询后不应误标 responsive 为待应用
+    handleUpdateSettings({ responsive: { silentThreshold: 9 } }, serverOptions);
     await ui.runPollTick();
     assert.match(ui.getEl('applyBarText').textContent, /1/);
     assert.equal(ui.getEl('pendingResponsive').hidden, true);
     assert.equal(ui.getEl('pendingWriteGuard').hidden, false);
 
-    // 发起一次慢轮询（捕获旧快照），在其返回前点击应用，迟到的旧轮询不能回滚已应用的 300 档
+    // 发起一次慢轮询（捕获旧快照），在其返回前点击应用，迟到的旧轮询不能回滚已应用的 900 档
     ui.holdNextStateGet();
     ui.triggerPollTick();
     ui.getEl('applyChangesBtn').click();
@@ -581,8 +586,8 @@ test('incremental draft preserves external server changes and ignores stale in-f
 
     assert.equal(ui.getEl('applyChangesBtn').disabled, true);
     const persisted = readSettings({ configPath: ws.configPath });
-    assert.equal(persisted.writeGuard.presetId, '300');
-    assert.equal(persisted.responsive.silentThreshold, 7);
+    assert.equal(persisted.writeGuard.presetId, '900');
+    assert.equal(persisted.responsive.silentThreshold, 9);
     assert.equal(ui.getEl('writePresetList').children[2].getAttribute('aria-pressed'), 'true');
   } finally {
     ws.cleanup();

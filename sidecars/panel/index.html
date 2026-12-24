@@ -1459,14 +1459,14 @@
           metricWarnEdit: 'edit_file 合计超限',
           linesUnit: (n) => `${n} 行`,
           writePresets: {
-            '300': { label: '300 行 · 稳妥档', summary: '网络不稳或上下文很长时用，每次少写一点' },
-            '500': { label: '500 行 · 标准档', summary: '默认档位，常规文件可一次写完，超限后提醒' },
-            '700': { label: '700 行 · 宽松档', summary: '网络稳定、常写长文件时用，放宽单次行数' },
+            '500': { label: '500 行 · 稳妥档', summary: '网络不稳或上下文很长时用，每次少写一点' },
+            '700': { label: '700 行 · 标准档', summary: '默认档位，常规文件可一次写完，超限后提醒' },
+            '900': { label: '900 行 · 宽松档', summary: '网络稳定、常写长文件时用，放宽单次行数' },
           },
           respPresets: {
-            3: { label: '3 次 · 敏感档', summary: '连续 3 次调用工具未汇报进度时，当轮提醒' },
-            5: { label: '5 次 · 标准档', summary: '默认档位，连续 5 次调用工具未汇报进度时当轮提醒' },
-            7: { label: '7 次 · 宽松档', summary: '适合复杂排查或大重构，连续 7 次未汇报进度才提醒' },
+            5: { label: '5 次 · 敏感档', summary: '连续 5 次调用工具未汇报进度时，当轮提醒' },
+            7: { label: '7 次 · 标准档', summary: '默认档位，连续 7 次调用工具未汇报进度时当轮提醒' },
+            9: { label: '9 次 · 宽松档', summary: '适合复杂排查或大重构，连续 9 次未汇报进度才提醒' },
           },
           writeMasterOn: (label) => `已启用（${label}），写入规则与超限检测生效中`,
           writeMasterOff: '已关闭，已从 AGENTS.md 移除规则并停用检测',
@@ -1592,14 +1592,14 @@
           metricWarnEdit: 'edit_file Combined Limit',
           linesUnit: (n) => `${n} lines`,
           writePresets: {
-            '300': { label: '300 lines · Conservative', summary: 'Smaller writes per step for unstable networks or long contexts' },
-            '500': { label: '500 lines · Standard', summary: 'Balanced default for typical source files with post-write reminders' },
-            '700': { label: '700 lines · Relaxed', summary: 'Higher per-write target for stable networks and longer single files' },
+            '500': { label: '500 lines · Conservative', summary: 'Smaller writes per step for unstable networks or long contexts' },
+            '700': { label: '700 lines · Standard', summary: 'Balanced default for typical source files with post-write reminders' },
+            '900': { label: '900 lines · Relaxed', summary: 'Higher per-write target for stable networks and longer single files' },
           },
           respPresets: {
-            3: { label: '3 calls · Sensitive', summary: 'Reminds in the same turn after 3 consecutive silent tool-calling steps to restore visibility faster' },
-            5: { label: '5 calls · Standard', summary: 'Balanced default allowing a focused read/search phase before a same-turn progress reminder' },
-            7: { label: '7 calls · Relaxed', summary: 'Suited for deep investigations or large refactors with fewer mid-turn interruptions' },
+            5: { label: '5 calls · Sensitive', summary: 'Reminds in the same turn after 5 consecutive silent tool-calling steps to restore visibility faster' },
+            7: { label: '7 calls · Standard', summary: 'Balanced default allowing a focused read/search phase before a same-turn progress reminder' },
+            9: { label: '9 calls · Relaxed', summary: 'Suited for deep investigations or large refactors with fewer mid-turn interruptions' },
           },
           writeMasterOn: (label) => `Enabled (${label}). Rules and oversize detection are active`,
           writeMasterOff: 'Disabled. Removed from AGENTS.md and paused oversize detection',
@@ -1762,8 +1762,8 @@
       const statusMsgEl = document.getElementById('statusMsg');
 
       const DEFAULT_CLIENT_SETTINGS = {
-        writeGuard: { enabled: true, presetId: '500', hookEnabled: true },
-        responsive: { enabled: true, silentThreshold: 5, hookEnabled: true },
+        writeGuard: { enabled: true, presetId: '700', hookEnabled: true },
+        responsive: { enabled: true, silentThreshold: 7, hookEnabled: true },
         toolLocale: { enabled: true, hookEnabled: true },
       };
 

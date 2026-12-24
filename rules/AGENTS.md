@@ -1,16 +1,16 @@
 # Antigravity Rail
 
-<!-- Active modules: Write Guard: 500 lines · Standard | Responsive Mode: 5 calls | Tool Locale: On (adjust in the Antigravity Rail side pane) -->
+<!-- Active modules: Write Guard: 700 lines · Standard | Responsive Mode: 7 calls | Tool Locale: On (adjust in the Antigravity Rail side pane) -->
 
 ## Chunked Write Guard
 
 To avoid slow streaming responses and persist large edits incrementally, follow these limits when writing or editing files:
 
-1. **Target ≤ 500 lines per write**: Keep new content in each `write_file` (including `Append: true`) or `edit_file` call within 500 lines.
-2. **Split large files across steps**: For files expected to exceed 500 lines (e.g., single-file HTML prototypes, large components, long docs, or scripts), write them in chunks:
-   - Step 1: write the skeleton and core structure with `write_file` (≤ 500 lines).
+1. **Target ≤ 700 lines per write**: Keep new content in each `write_file` (including `Append: true`) or `edit_file` call within 700 lines.
+2. **Split large files across steps**: For files expected to exceed 700 lines (e.g., single-file HTML prototypes, large components, long docs, or scripts), write them in chunks:
+   - Step 1: write the skeleton and core structure with `write_file` (≤ 700 lines).
    - Subsequent steps: fill in remaining sections incrementally with `write_file(Append: true)` or targeted `edit_file` calls.
-3. **Oversize detection & post-write reminder**: Writes exceeding **800 lines** or **48 KB** (`edit_file` totaling over 900 lines or 56 KB) are never blocked, but the next turn will remind you to return to ≤ 500-line chunked writes.
+3. **Oversize detection & post-write reminder**: Writes exceeding **1100 lines** or **64 KB** (`edit_file` totaling over 1200 lines or 72 KB) are never blocked, but the next turn will remind you to return to ≤ 700-line chunked writes.
 
 ## Reply First, Report Progress
 

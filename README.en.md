@@ -53,7 +53,7 @@ Antigravity Rail pairs dynamically rendered `rules/AGENTS.md` with three lightwe
 | Runtime footprint | Text only | Pure Node.js ESM (`>= 20`), 0 npm dependencies, zero extra Hook tokens on compliant turns |
 | Host intrusion & ToS boundary | None | Zero CDP injection; never modifies binaries, `config.json`, built-in system prompts, or request payloads, staying within official extension contracts |
 
-**When you don't need it:** If you work exclusively in English on short single-turn prompts and rarely write files over 500 lines, a few static lines in your own `AGENTS.md` are enough.
+**When you don't need it:** If you work exclusively in English on short single-turn prompts and rarely write files over 700 lines, a few static lines in your own `AGENTS.md` are enough.
 
 ## Quick Install
 
@@ -75,11 +75,11 @@ cd antigravity-rail
 bash ./scripts/install.sh
 ```
 
-Expected output on a fresh install (`3/3 modules enabled: 500-line write preset / 5-call silent preset`):
+Expected output on a fresh install (`3/3 modules enabled: 700-line write preset / 7-call silent preset`):
 
 ```text
 [antigravity-rail] 安装/更新完成：.../.gemini/config/plugins/antigravity-rail
-[antigravity-rail] 当前状态：3/3 模块已启用（写入 500 行档 / 静默 5 次档）
+[antigravity-rail] 当前状态：3/3 模块已启用（写入 700 行档 / 静默 7 次档）
 ```
 
 Then open **Antigravity Rail** from Antigravity's side pane to confirm it loaded (on first install, reload Antigravity if the plugin does not appear immediately). The installer copies runtime files into `~/.gemini/config/plugins/antigravity-rail` without modifying Antigravity's `config.json`. Re-running it to upgrade removes stale `.mjs` files, preserves `config/settings.json`, re-renders `rules/AGENTS.md`, and restarts any running Sidecar automatically via `config/sidecar.pid`.
@@ -119,16 +119,16 @@ Prevents single `write_file` or full-file `edit_file` calls from streaming 1,000
 
 | Preset | Soft Target (`AGENTS.md`) | `write_file` Limit | `edit_file` Combined Limit (`Target + Replacement`) |
 | :--- | :---: | :---: | :---: |
-| `700` · Relaxed | ≤ 700 lines | 1100 lines / 64 KB | 1200 lines / 72 KB |
-| **`500` · Standard (default)** | **≤ 500 lines** | **800 lines / 48 KB** | **900 lines / 56 KB** |
-| `300` · Conservative | ≤ 300 lines | 500 lines / 28 KB | 600 lines / 36 KB |
+| `500` · Conservative | ≤ 500 lines | 800 lines / 48 KB | 900 lines / 56 KB |
+| **`700` · Standard (default)** | **≤ 700 lines** | **1100 lines / 64 KB** | **1200 lines / 72 KB** |
+| `900` · Relaxed | ≤ 900 lines | 1400 lines / 80 KB | 1500 lines / 88 KB |
 
 ### 2. Reply-First & Progress Updates (`responsive-mode`)
 
 Stops the agent from firing tools silently at the start of a turn or disappearing behind collapsed "Exploring" streaks, and keeps workspace file mentions clickable.
 
 - The first user message is never interrupted; compliant turns pass through silently.
-- **Same-turn silent streak check**: Mid-turn, if consecutive silent tool-calling `PLANNER_RESPONSE` steps reach the selected preset (`3 · Sensitive` / **`5 · Standard (default)`** / `7 · Relaxed`), `PreInvocation` immediately injects `<responsive-progress>` before the next model call. The counter resets after any visible progress update or reminder so long investigations stay covered without spamming.
+- **Same-turn silent streak check**: Mid-turn, if consecutive silent tool-calling `PLANNER_RESPONSE` steps reach the selected preset (`5 · Sensitive` / **`7 · Standard (default)`** / `9 · Relaxed`), `PreInvocation` immediately injects `<responsive-progress>` before the next model call. The counter resets after any visible progress update or reminder so long investigations stay covered without spamming.
 - **Next-turn opener check**: At the start of a new turn, `PreInvocation` checks whether the previous turn fired tools with no opening text and injects `<responsive-mode>` once if so.
 - **Same-turn file-link check**: Mid-turn, if the latest visible reply cites known workspace files (from prior `read_file` / `edit_file` / `write_file` calls or `file:///` links in the session) in plain backticks instead of `[filename](file:///...)`, it injects `<responsive-file-links>` once per turn.
 - Subagent sessions and background task events are skipped.

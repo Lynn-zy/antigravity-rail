@@ -53,7 +53,7 @@ Antigravity Rail 把动态生成的 `rules/AGENTS.md`、三个 `fail-open` 运�
 | 运行开销 | 纯文本 | 纯 Node.js ESM（>= 20），0 个 npm 依赖，正常轮次 Hook 零额外上下文注入 |
 | 宿主侵入与条款边界 | 无宿主侵入 | 零 CDP 注入，不改动宿主 `config.json`、二进制、内置系统提示词或请求参数，严守官方扩展契约（规避 ToS 灰区） |
 
-**什么时候不需要安装**：如果你只用英文做短对话，且很少让模型单次写入超过 500 行的文件，直接在个人 `AGENTS.md` 里写几条静态规则就够了。
+**什么时候不需要安装**：如果你只用英文做短对话，且很少让模型单次写入超过 700 行的文件，直接在个人 `AGENTS.md` 里写几条静态规则就够了。
 
 ## 快速安装
 
@@ -79,7 +79,7 @@ bash ./scripts/install.sh
 
 ```text
 [antigravity-rail] 安装/更新完成：.../.gemini/config/plugins/antigravity-rail
-[antigravity-rail] 当前状态：3/3 模块已启用（写入 500 行档 / 静默 5 次档）
+[antigravity-rail] 当前状态：3/3 模块已启用（写入 700 行档 / 静默 7 次档）
 ```
 
 随后在 Antigravity 侧边栏中打开 **Antigravity Rail** 面板即可确认生效（首次安装若未立即出现，重载 Antigravity 即可）。安装脚本将运行时文件复制到 `~/.gemini/config/plugins/antigravity-rail`，不改动 Antigravity 的 `config.json`。再次运行脚本升级时，会清理旧 `.mjs` 残留，保留 `config/settings.json` 中的设置，按当前设置重渲染 `rules/AGENTS.md`，并通过 `config/sidecar.pid` 自动重启运行中的侧边栏 Sidecar。
@@ -119,16 +119,16 @@ bash ./scripts/install.sh --uninstall
 
 | 档位 | 单次写入目标（`AGENTS.md`） | `write_file` 警戒线 | `edit_file` 合计警戒线（`Target + Replacement`） |
 | :--- | :---: | :---: | :---: |
-| `700` 行 · 宽松档 | ≤ 700 行 | 1100 行 / 64 KB | 1200 行 / 72 KB |
-| **`500` 行 · 标准档（默认）** | **≤ 500 行** | **800 行 / 48 KB** | **900 行 / 56 KB** |
-| `300` 行 · 稳妥档 | ≤ 300 行 | 500 行 / 28 KB | 600 行 / 36 KB |
+| `500` 行 · 稳妥档 | ≤ 500 行 | 800 行 / 48 KB | 900 行 / 56 KB |
+| **`700` 行 · 标准档（默认）** | **≤ 700 行** | **1100 行 / 64 KB** | **1200 行 / 72 KB** |
+| `900` 行 · 宽松档 | ≤ 900 行 | 1400 行 / 80 KB | 1500 行 / 88 KB |
 
 ### 2. 先回话与途中汇报（`responsive-mode`）
 
 避免 Agent 接到任务不回话就直接调工具、中途连续静默被折叠成 Exploring，以及提及工作区文件时漏加可点击链接。
 
 - 会话首条用户消息不注入 Hook，遵守规则的多轮对话直接放行。
-- **同轮静默进度检测**：同一轮排查或执行中，如果模型连续无正文调用工具（`PLANNER_RESPONSE`）达到设定档位（`3 次 · 敏感档` / **`5 次 · 标准档（默认）`** / `7 次 · 宽松档`），下一次调用前立即注入 `<responsive-progress>` 提醒先汇报进展；汇报或提醒后重新计数，覆盖超长任务同时避免连续刷屏。
+- **同轮静默进度检测**：同一轮排查或执行中，如果模型连续无正文调用工具（`PLANNER_RESPONSE`）达到设定档位（`5 次 · 敏感档` / **`7 次 · 标准档（默认）`** / `9 次 · 宽松档`），下一次调用前立即注入 `<responsive-progress>` 提醒先汇报进展；汇报或提醒后重新计数，覆盖超长任务同时避免连续刷屏。
 - **轮首开场检测**：新一轮开始时，`PreInvocation` 检查上一轮是否开场无正文就直接调工具，违规时注入一次 `<responsive-mode>` 提醒。
 - **轮中文件链接检测**：同一轮中途，如果最新可见回复把已知工作区文件写成了纯反引号而非 `[filename](file:///...)`，下一次调用前注入一次 `<responsive-file-links>` 提醒。已知文件来自本会话此前的 `read_file` / `edit_file` / `write_file` 参数或已出现的 `file:///` 链接。
 - 自动跳过子 Agent 会话和后台任务事件。

@@ -47,27 +47,34 @@ test('measureText accurately counts lines and UTF-8 bytes', () => {
   });
 });
 
-test('default write preset is 500 and order is 700 / 500 / 300', () => {
-  assert.equal(DEFAULT_WRITE_PRESET_ID, '500');
-  assert.deepEqual(WRITE_PRESET_ORDER, ['700', '500', '300']);
-  assert.equal(GUARD_CONFIG.softTargetLines, 500);
-  assert.equal(GUARD_CONFIG.warnWriteLines, 800);
-  assert.equal(GUARD_CONFIG.warnWriteBytes, 48 * 1024);
-  assert.equal(GUARD_CONFIG.warnEditCombinedLines, 900);
-  assert.equal(GUARD_CONFIG.warnEditCombinedBytes, 56 * 1024);
+test('default write preset is 700 and order is 500 / 700 / 900', () => {
+  assert.equal(DEFAULT_WRITE_PRESET_ID, '700');
+  assert.deepEqual(WRITE_PRESET_ORDER, ['500', '700', '900']);
+  assert.equal(GUARD_CONFIG.softTargetLines, 700);
+  assert.equal(GUARD_CONFIG.warnWriteLines, 1100);
+  assert.equal(GUARD_CONFIG.warnWriteBytes, 64 * 1024);
+  assert.equal(GUARD_CONFIG.warnEditCombinedLines, 1200);
+  assert.equal(GUARD_CONFIG.warnEditCombinedBytes, 72 * 1024);
+
+  const relaxed = getWriteGuardConfig('900');
+  assert.equal(relaxed.softTargetLines, 900);
+  assert.equal(relaxed.warnWriteLines, 1400);
+  assert.equal(relaxed.warnWriteBytes, 80 * 1024);
+  assert.equal(relaxed.warnEditCombinedLines, 1500);
+  assert.equal(relaxed.warnEditCombinedBytes, 88 * 1024);
 });
 
-test('PostToolUse detects oversize writes at exact 500-preset boundaries and queues reminder', () => {
+test('PostToolUse detects oversize writes at exact 700-preset boundaries and queues reminder', () => {
   const ws = createTempWorkspace();
   try {
-    const config = getWriteGuardConfig('500');
+    const config = getWriteGuardConfig('700');
     const opts = { config, pendingDir: ws.pendingDir, now: () => 1_000_000 };
 
     assert.equal(
       handlePostToolUse(
         {
           conversationId: 'conv-boundary',
-          toolCall: { name: 'write_file', args: { Path: '/tmp/ok.js', Content: makeLines(800) } },
+          toolCall: { name: 'write_file', args: { Path: '/tmp/ok.js', Content: makeLines(1100) } },
         },
         opts,
       ).oversize,
@@ -78,7 +85,7 @@ test('PostToolUse detects oversize writes at exact 500-preset boundaries and que
       handlePostToolUse(
         {
           conversationId: 'conv-boundary',
-          toolCall: { name: 'write_file', args: { Path: '/tmp/ok.txt', Content: 'a'.repeat(48 * 1024) } },
+          toolCall: { name: 'write_file', args: { Path: '/tmp/ok.txt', Content: 'a'.repeat(64 * 1024) } },
         },
         opts,
       ).oversize,
@@ -88,7 +95,7 @@ test('PostToolUse detects oversize writes at exact 500-preset boundaries and que
     const overLines = handlePostToolUse(
       {
         conversationId: 'conv-boundary',
-        toolCall: { name: 'write_file', args: { Path: '/tmp/huge.html', Content: makeLines(801) } },
+        toolCall: { name: 'write_file', args: { Path: '/tmp/huge.html', Content: makeLines(1101) } },
       },
       opts,
     );
@@ -98,8 +105,8 @@ test('PostToolUse detects oversize writes at exact 500-preset boundaries and que
     const injected = handlePreInvocation({ conversationId: 'conv-boundary' }, opts);
     const msg = injected.injectSteps[0].systemMessage.systemMessage;
     assert.match(msg, /was allowed to finish/);
-    assert.match(msg, /801 lines/);
-    assert.match(msg, /≤ 500-line/);
+    assert.match(msg, /1101 lines/);
+    assert.match(msg, /≤ 700-line/);
     assert.doesNotMatch(msg, /[\u4e00-\u9fff]/);
 
     // 消费一次后再次进入 PreInvocation 不再重复注入
@@ -112,7 +119,7 @@ test('PostToolUse detects oversize writes at exact 500-preset boundaries and que
 test('PostToolUse ignores failed calls, pure deletions, and merges Append + combined edit_file', () => {
   const ws = createTempWorkspace();
   try {
-    const config = getWriteGuardConfig('500');
+    const config = getWriteGuardConfig('700');
     const opts = { config, pendingDir: ws.pendingDir, now: () => 2_000_000 };
 
     assert.equal(
@@ -120,7 +127,7 @@ test('PostToolUse ignores failed calls, pure deletions, and merges Append + comb
         {
           conversationId: 'conv-edge',
           error: 'target not found',
-          toolCall: { name: 'edit_file', args: { Path: '/tmp/a.ts', Target: makeLines(600), Replacement: makeLines(600) } },
+          toolCall: { name: 'edit_file', args: { Path: '/tmp/a.ts', Target: makeLines(700), Replacement: makeLines(700) } },
         },
         opts,
       ).oversize,
@@ -131,7 +138,7 @@ test('PostToolUse ignores failed calls, pure deletions, and merges Append + comb
       handlePostToolUse(
         {
           conversationId: 'conv-edge',
-          toolCall: { name: 'edit_file', args: { Path: '/tmp/legacy.ts', Target: makeLines(1200), Replacement: '' } },
+          toolCall: { name: 'edit_file', args: { Path: '/tmp/legacy.ts', Target: makeLines(1500), Replacement: '' } },
         },
         opts,
       ).oversize,
@@ -142,7 +149,7 @@ test('PostToolUse ignores failed calls, pure deletions, and merges Append + comb
       handlePostToolUse(
         {
           conversationId: 'conv-edge',
-          toolCall: { name: 'write_file', args: { Path: '/tmp/proto.html', Append: true, Content: makeLines(850) } },
+          toolCall: { name: 'write_file', args: { Path: '/tmp/proto.html', Append: true, Content: makeLines(1150) } },
         },
         opts,
       ).oversize,
@@ -153,7 +160,7 @@ test('PostToolUse ignores failed calls, pure deletions, and merges Append + comb
       handlePostToolUse(
         {
           conversationId: 'conv-edge',
-          toolCall: { name: 'edit_file', args: { Path: '/tmp/full.ts', Target: makeLines(500), Replacement: makeLines(450) } },
+          toolCall: { name: 'edit_file', args: { Path: '/tmp/full.ts', Target: makeLines(650), Replacement: makeLines(600) } },
         },
         opts,
       ).oversize,
@@ -166,7 +173,7 @@ test('PostToolUse ignores failed calls, pure deletions, and merges Append + comb
     const text = merged.injectSteps[0].systemMessage.systemMessage;
     assert.match(text, /2 oversize writes were allowed to finish/);
     assert.match(text, /write_file \(Append\)/);
-    assert.match(text, /Target \+ Replacement: 950 lines/);
+    assert.match(text, /Target \+ Replacement: 1250 lines/);
   } finally {
     ws.cleanup();
   }
@@ -183,7 +190,7 @@ test('module enabled and hookEnabled switches control detection and injection dy
     const whenModuleOff = handlePostToolUse(
       {
         conversationId: 'conv-sw',
-        toolCall: { name: 'write_file', args: { Path: '/tmp/big.ts', Content: makeLines(1200) } },
+        toolCall: { name: 'write_file', args: { Path: '/tmp/big.ts', Content: makeLines(1500) } },
       },
       { configPath: ws.configPath, pendingDir: ws.pendingDir },
     );
@@ -192,13 +199,13 @@ test('module enabled and hookEnabled switches control detection and injection dy
 
     // 2. 模块开启但 Hook 关闭：仅报超限统计，不排队、不注入
     updateSettings(
-      { writeGuard: { enabled: true, hookEnabled: false, presetId: '300' } },
+      { writeGuard: { enabled: true, hookEnabled: false, presetId: '500' } },
       { configPath: ws.configPath, rulesPath: ws.rulesPath },
     );
     const whenHookOff = handlePostToolUse(
       {
         conversationId: 'conv-sw',
-        toolCall: { name: 'write_file', args: { Path: '/tmp/mid.ts', Content: makeLines(550) } },
+        toolCall: { name: 'write_file', args: { Path: '/tmp/mid.ts', Content: makeLines(850) } },
       },
       { configPath: ws.configPath, pendingDir: ws.pendingDir },
     );
@@ -209,7 +216,7 @@ test('module enabled and hookEnabled switches control detection and injection dy
       {},
     );
 
-    // 3. 重新开启 Hook：按 300 档提醒
+    // 3. 重新开启 Hook：按 500 档提醒
     updateSettings(
       { writeGuard: { hookEnabled: true } },
       { configPath: ws.configPath, rulesPath: ws.rulesPath },
@@ -218,7 +225,7 @@ test('module enabled and hookEnabled switches control detection and injection dy
       handlePostToolUse(
         {
           conversationId: 'conv-sw',
-          toolCall: { name: 'write_file', args: { Path: '/tmp/mid2.ts', Content: makeLines(550) } },
+          toolCall: { name: 'write_file', args: { Path: '/tmp/mid2.ts', Content: makeLines(850) } },
         },
         { configPath: ws.configPath, pendingDir: ws.pendingDir },
       ).queued,
@@ -228,7 +235,7 @@ test('module enabled and hookEnabled switches control detection and injection dy
       { conversationId: 'conv-sw' },
       { configPath: ws.configPath, pendingDir: ws.pendingDir },
     );
-    assert.match(out.injectSteps[0].systemMessage.systemMessage, /≤ 300-line/);
+    assert.match(out.injectSteps[0].systemMessage.systemMessage, /≤ 500-line/);
   } finally {
     ws.cleanup();
   }
@@ -237,12 +244,12 @@ test('module enabled and hookEnabled switches control detection and injection dy
 test('PreInvocation drops expired pending notices and prunes stale files', () => {
   const ws = createTempWorkspace();
   try {
-    const config = getWriteGuardConfig('500');
+    const config = getWriteGuardConfig('700');
     const t0 = 1_000_000;
     handlePostToolUse(
       {
         conversationId: 'conv-expire',
-        toolCall: { name: 'write_file', args: { Path: '/tmp/old.ts', Content: makeLines(900) } },
+        toolCall: { name: 'write_file', args: { Path: '/tmp/old.ts', Content: makeLines(1200) } },
       },
       { config, pendingDir: ws.pendingDir, now: () => t0 },
     );

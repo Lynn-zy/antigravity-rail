@@ -194,8 +194,8 @@ test('PluginUpdater end-to-end check, install, config preservation, and reload f
     const eventsPath = path.join(installedDir, 'config', 'events.jsonl');
     updateSettings(
       {
-        writeGuard: { presetId: '300', hookEnabled: false },
-        responsive: { silentThreshold: 3 },
+        writeGuard: { presetId: '500', hookEnabled: false },
+        responsive: { silentThreshold: 5 },
         toolLocale: { enabled: false },
       },
       { configPath, rulesPath },
@@ -282,13 +282,13 @@ test('PluginUpdater end-to-end check, install, config preservation, and reload f
     const nextManifest = JSON.parse(fs.readFileSync(path.join(installedDir, 'plugin.json'), 'utf8'));
     assert.equal(nextManifest.version, '3.1.0');
     const preserved = readSettings({ configPath });
-    assert.equal(preserved.writeGuard.presetId, '300');
+    assert.equal(preserved.writeGuard.presetId, '500');
     assert.equal(preserved.writeGuard.hookEnabled, false);
-    assert.equal(preserved.responsive.silentThreshold, 3);
+    assert.equal(preserved.responsive.silentThreshold, 5);
     assert.equal(preserved.toolLocale.enabled, false);
     assert.equal(readTriggerStats({ eventsPath }).writeOversizeCount, 1);
     const syncedRules = fs.readFileSync(rulesPath, 'utf8');
-    assert.match(syncedRules, /300 lines · Conservative/);
+    assert.match(syncedRules, /500 lines · Conservative/);
     assert.doesNotMatch(syncedRules, /## Match User's Language for Tool Summaries/);
 
     // 触发重载回调
