@@ -187,7 +187,7 @@ flowchart LR
 
 ## Development & Status
 
-**Status**: Actively maintained (`v3.2.1`, 2026-12-24), used daily by the author. Bug reports and PRs are welcome via [GitHub Issues](https://github.com/Lynn-zy/antigravity-rail/issues); full release history is in [`CHANGELOG.md`](./CHANGELOG.md).
+**Status**: Actively maintained (`v3.2.2`, 2026-12-24), used daily by the author. Bug reports and PRs are welcome via [GitHub Issues](https://github.com/Lynn-zy/antigravity-rail/issues); full release history is in [`CHANGELOG.md`](./CHANGELOG.md).
 
 Run the built-in Node test suite (**37** unit and CLI tests, zero dependencies):
 

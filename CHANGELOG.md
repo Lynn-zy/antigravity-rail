@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.2.2] - 2026-12-24
+
+### Fixed
+- 将 `rules/AGENTS.md` 常驻规则与 `responsive-mode` 轮首提醒（`<responsive-mode>`）中的开场要求由“先回应再思考/调工具”对齐为 `alongside your first tool call(s)`（随首批工具调用同响应发出），避免压缩会话等冷启动场景下模型发完纯文本开场计划后不带工具调用直接结束轮次。
+
 ## [3.2.1] - 2026-12-24
 
 ### Changed
