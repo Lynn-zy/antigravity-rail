@@ -187,7 +187,7 @@ flowchart LR
 
 ## 本地开发与项目状态
 
-**项目状态**：积极维护中（当前版本 `v3.2.0`，2026-12-14），作者日常主力使用。欢迎通过 [GitHub Issues](https://github.com/Lynn-zy/antigravity-rail/issues) 反馈问题或提交 PR，完整版本记录见 [`CHANGELOG.md`](./CHANGELOG.md)。
+**项目状态**：积极维护中（当前版本 `v3.2.1`，2026-12-24），作者日常主力使用。欢迎通过 [GitHub Issues](https://github.com/Lynn-zy/antigravity-rail/issues) 反馈问题或提交 PR，完整版本记录见 [`CHANGELOG.md`](./CHANGELOG.md)。
 
 运行 Node 内置测试套件（共 **37** 条单测与 CLI 集成测试，零外部依赖）：
 
