@@ -73,6 +73,7 @@ const createTempEnv = () => {
 
 test('首条用户消息与合规上一轮不触发提醒，开场空正文调用工具触发提醒', () => {
   assert.doesNotMatch(REMINDER, /[\u4e00-\u9fff]/);
+  assert.match(REMINDER, /alongside your first tool call/i);
   assert.match(REMINDER, /alongside the next batch of tool calls/i);
   const ws = createTempEnv();
   try {

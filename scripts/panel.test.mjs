@@ -134,6 +134,7 @@ test('renderAgentsRule includes all three sections by default and omits oversize
   assert.match(full, /## Chunked Write Guard/);
   assert.match(full, /Oversize detection & post-write reminder/);
   assert.match(full, /## Reply First, Report Progress/);
+  assert.match(full, /alongside your first tool call\(s\)/);
   assert.match(full, /clickable Markdown link/);
   assert.match(full, /## Match User's Language for Tool Summaries/);
   assert.doesNotMatch(full, /[\u4e00-\u9fff]/);
