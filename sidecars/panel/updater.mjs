@@ -605,6 +605,8 @@ export class PluginUpdater {
     this.plan = null;
     this.lastCheckedAt = 0;
     this.activeTask = null;
+    // 单调安装代次：每次安装开始与结束（含回滚）均递增，供 Sidecar 文件轮询器识别跨 tick 的短时更新回滚
+    this.installEpoch = 0;
     this.state = {
       status: 'idle',
       phase: '',
@@ -783,6 +785,7 @@ export class PluginUpdater {
     }
 
     const plan = this.plan;
+    this.installEpoch += 1;
     this.state = {
       ...this.state,
       status: 'installing',
@@ -793,6 +796,7 @@ export class PluginUpdater {
     };
 
     this.activeTask = this.#runInstall(plan).finally(() => {
+      this.installEpoch += 1;
       this.activeTask = null;
     });
     return { ok: true, state: this.#snapshot() };

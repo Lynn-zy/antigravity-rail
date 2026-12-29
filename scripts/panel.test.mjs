@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -14,6 +15,8 @@ import {
   syncRulesFromSettings,
 } from './config.mjs';
 import { readTriggerStats, recordTriggerEvent, resetTriggerStats } from './stats.mjs';
+import { decodeStdinBuffer, runHookSelfTest } from './transcript.mjs';
+import { startSelfReloadWatcher } from '../sidecars/panel/main.mjs';
 import {
   buildPanelState,
   handleResetStats,
@@ -202,7 +205,7 @@ test('writeSidecarPidFile and removeSidecarPidFile guard against deleting a newe
     assert.equal(writeSidecarPidFile({ pidPath, pid: 12345, startedAt: 1700000000000 }), true);
 
     const written = JSON.parse(fs.readFileSync(pidPath, 'utf8'));
-    assert.deepEqual(written, { pid: 12345, startedAt: 1700000000000 });
+    assert.deepEqual(written, { pid: 12345, startedAt: 1700000000000, execPath: process.execPath });
 
     // 另一进程接管 PID 文件后，旧进程退出不能误删
     assert.equal(removeSidecarPidFile({ pidPath, pid: 99999 }), false);
@@ -806,3 +809,325 @@ test('silent auto-check failure stays quiet without opening dialog, showing badg
     ws.cleanup();
   }
 });
+
+test('decodeStdinBuffer, Hook CLI no-EOF timeout exit, and runHookSelfTest validation/isolation', async () => {
+  const utf8WithBom = Buffer.concat([
+    Buffer.from([0xef, 0xbb, 0xbf]),
+    Buffer.from('{"msg":"中文正常"}', 'utf8'),
+  ]);
+  assert.equal(decodeStdinBuffer(utf8WithBom), '{"msg":"中文正常"}');
+
+  // GBK 编码的 {"msg":"你好"}
+  const gbkBuf = Buffer.from([
+    0x7b, 0x22, 0x6d, 0x73, 0x67, 0x22, 0x3a, 0x22,
+    0xc4, 0xe3, 0xba, 0xc3,
+    0x22, 0x7d,
+  ]);
+  assert.equal(decodeStdinBuffer(gbkBuf), '{"msg":"你好"}');
+
+  const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const snapshotPath = (targetPath) => {
+    if (!fs.existsSync(targetPath)) return null;
+    const stat = fs.statSync(targetPath);
+    if (stat.isDirectory()) return fs.readdirSync(targetPath).sort().join(',');
+    return fs.readFileSync(targetPath, 'utf8');
+  };
+  const trackedPaths = [
+    path.join(repoRoot, 'config', 'events.jsonl'),
+    path.join(repoRoot, 'config', 'settings.json'),
+    path.join(repoRoot, 'config', 'pending'),
+  ];
+  const beforeSnapshots = trackedPaths.map(snapshotPath);
+
+  const report = runHookSelfTest(repoRoot);
+  assert.equal(report.ok, true, JSON.stringify(report));
+  assert.deepEqual(
+    report.checks.map((item) => item.name),
+    ['hooks.json', 'write-guard', 'responsive-mode', 'tool-locale'],
+  );
+  assert.deepEqual(trackedPaths.map(snapshotPath), beforeSnapshots);
+
+  // 空数组 hooks.json 声明必须被 --self-test 拦截
+  const brokenRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'rail-broken-hooks-'));
+  try {
+    fs.writeFileSync(
+      path.join(brokenRoot, 'hooks.json'),
+      JSON.stringify({
+        'write-guard': { enabled: true, PostToolUse: [], PreInvocation: [] },
+        'responsive-mode': { enabled: true, PreInvocation: [] },
+        'tool-locale': { enabled: true, PreInvocation: [] },
+      }),
+      'utf8',
+    );
+    const brokenReport = runHookSelfTest(brokenRoot);
+    assert.equal(brokenReport.ok, false);
+  } finally {
+    fs.rmSync(brokenRoot, { recursive: true, force: true });
+  }
+
+  // stdin 保持打开且不发 EOF 时，Hook CLI 必须在超时后释放 stdin 句柄、输出 {} 并以退出码 0 结束（不可挂死）
+  const noEofResult = await new Promise((resolve) => {
+    const child = spawn(
+      process.execPath,
+      [path.join(repoRoot, 'scripts', 'responsive-hook.mjs')],
+      { stdio: ['pipe', 'pipe', 'pipe'] },
+    );
+    let stdout = '';
+    child.stdout.on('data', (chunk) => {
+      stdout += String(chunk);
+    });
+    const killTimer = setTimeout(() => {
+      child.kill();
+      resolve({ timedOut: true, code: null, stdout });
+    }, 3_800);
+    child.once('exit', (code) => {
+      clearTimeout(killTimer);
+      resolve({ timedOut: false, code, stdout });
+    });
+  });
+  assert.equal(noEofResult.timedOut, false, 'stdin 无 EOF 时 Hook 进程未按时退出');
+  assert.equal(noEofResult.code, 0);
+  assert.equal(noEofResult.stdout.trim(), '{}');
+});
+
+test('Sidecar self-reload watcher handles pause/fast-rollback/debounce/delete and installEpipeGuard guards all channels', async () => {
+  const ws = createTempWorkspace();
+  const stopHandles = [];
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  try {
+    const watchFile = path.join(ws.tempDir, 'panel-logic.mjs');
+    fs.writeFileSync(watchFile, 'export const v = 1;\n', 'utf8');
+
+    let paused = true;
+    let pauseEpoch = 0;
+    let fired = 0;
+    stopHandles.push(
+      startSelfReloadWatcher(
+        [watchFile],
+        () => {
+          fired += 1;
+        },
+        {
+          pollIntervalMs: 30,
+          settleMs: 160,
+          shouldPause: () => paused,
+          getPauseEpoch: () => pauseEpoch,
+        },
+      ),
+    );
+
+    // 1. 暂停期间改文件不得触发自重载
+    fs.writeFileSync(watchFile, 'export const v = 2; // swapped during updater\n', 'utf8');
+    await wait(240);
+    assert.equal(fired, 0);
+
+    // 2. 回滚后退出暂停态应重设基线，不误重启
+    paused = false;
+    await wait(240);
+    assert.equal(fired, 0);
+
+    // 3. 模拟在单次轮询间隔内完成快速更新失败并回滚（轮询从未观测到 paused=true，仅 pauseEpoch 递增）
+    pauseEpoch += 2;
+    fs.writeFileSync(watchFile, 'export const v = 2.5; // fast rollback mtime\n', 'utf8');
+    await wait(240);
+    assert.equal(fired, 0, '跨 tick 短时回滚应通过 pauseEpoch 重设基线而非误重启');
+
+    // 4. 真实防抖验证：未满 settleMs 不提前触发，连续写入重置计时，稳定后触发一次
+    fs.writeFileSync(watchFile, 'export const v = 3;\n', 'utf8');
+    await wait(80);
+    assert.equal(fired, 0, '写入后未满 settleMs 不得提前触发');
+    fs.writeFileSync(watchFile, 'export const v = 4;\n', 'utf8');
+    await wait(80);
+    assert.equal(fired, 0, '连续写入重置防抖后仍不得提前触发');
+    await wait(220);
+    assert.equal(fired, 1);
+
+    // 5. 任一被监听文件被删除时不得永久静默失效
+    const keepFile = path.join(ws.tempDir, 'keep.mjs');
+    const deletedFile = path.join(ws.tempDir, 'removed.mjs');
+    fs.writeFileSync(keepFile, 'export const a = 1;\n', 'utf8');
+    fs.writeFileSync(deletedFile, 'export const b = 1;\n', 'utf8');
+    let deleteFired = 0;
+    stopHandles.push(
+      startSelfReloadWatcher(
+        [keepFile, deletedFile],
+        () => {
+          deleteFired += 1;
+        },
+        { pollIntervalMs: 30, settleMs: 80 },
+      ),
+    );
+    fs.unlinkSync(deletedFile);
+    fs.writeFileSync(keepFile, 'export const a = 2;\n', 'utf8');
+    await wait(220);
+    assert.equal(deleteFired, 1);
+
+    // 6. 子进程验证 installEpipeGuard 忽略全通道 EPIPE，非 EPIPE 仅触发一次且无 stderr 重入循环
+    const mainUrl = new URL('../sidecars/panel/main.mjs', import.meta.url).href;
+    const runGuardScript = (snippet) =>
+      spawnSync(
+        process.execPath,
+        [
+          '--input-type=module',
+          '-e',
+          `import { installEpipeGuard } from ${JSON.stringify(mainUrl)};\n${snippet}`,
+        ],
+        { encoding: 'utf8' },
+      );
+
+    const stderrCheck = runGuardScript(`
+      const calls = [];
+      installEpipeGuard((error) => { calls.push(error?.message ?? String(error)); });
+      const epipeError = Object.assign(new Error('broken pipe'), { code: 'EPIPE' });
+      process.stdout.emit('error', epipeError);
+      process.stderr.emit('error', epipeError);
+      process.emit('uncaughtException', epipeError);
+      process.emit('unhandledRejection', epipeError);
+      if (calls.length !== 0) process.exit(2);
+
+      let cascade = 0;
+      process.stderr.write = () => {
+        cascade += 1;
+        if (cascade <= 3) {
+          queueMicrotask(() => process.stderr.emit('error', Object.assign(new Error('cascade-' + cascade), { code: 'EBADF' })));
+        }
+        return true;
+      };
+      process.stderr.emit('error', Object.assign(new Error('initial-ebadf'), { code: 'EBADF' }));
+      setTimeout(() => {
+        process.exit(calls.length === 1 && calls[0] === 'initial-ebadf' ? 0 : 3);
+      }, 60);
+    `);
+    assert.equal(stderrCheck.status, 0, stderrCheck.stderr);
+
+    const stdoutCheck = runGuardScript(`
+      let fatalCount = 0;
+      installEpipeGuard(() => { fatalCount += 1; });
+      process.stdout.emit('error', Object.assign(new Error('stdout-ebadf'), { code: 'EBADF' }));
+      process.exit(fatalCount === 1 ? 0 : 2);
+    `);
+    assert.equal(stdoutCheck.status, 0, stdoutCheck.stderr);
+
+    const rejectionCheck = runGuardScript(`
+      let fatalCount = 0;
+      installEpipeGuard(() => { fatalCount += 1; });
+      process.emit('unhandledRejection', new Error('real-rejection'));
+      process.exit(fatalCount === 1 ? 0 : 2);
+    `);
+    assert.equal(rejectionCheck.status, 0, rejectionCheck.stderr);
+  } finally {
+    for (const stop of stopHandles) {
+      stop();
+    }
+    ws.cleanup();
+  }
+});
+
+test(
+  'install.ps1 preserves UTF-8 BOM, runs live hook self-test cleanly, and restarts matching Electron host sidecars',
+  { skip: process.platform !== 'win32' },
+  async () => {
+    const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const installScript = path.join(repoRoot, 'scripts', 'install.ps1');
+    const rawBytes = fs.readFileSync(installScript);
+    assert.equal(
+      rawBytes.subarray(0, 3).equals(Buffer.from([0xef, 0xbb, 0xbf])),
+      true,
+      'install.ps1 必须保留 UTF-8 BOM',
+    );
+
+    const waitExit = (child, timeoutMs = 2_000) =>
+      new Promise((resolve) => {
+        if (child.exitCode !== null || child.signalCode !== null) {
+          resolve(true);
+          return;
+        }
+        const timer = setTimeout(() => resolve(false), timeoutMs);
+        child.once('exit', () => {
+          clearTimeout(timer);
+          resolve(true);
+        });
+      });
+
+    const pwshExe = path.join(
+      process.env.SystemRoot || 'C:\\Windows',
+      'System32',
+      'WindowsPowerShell',
+      'v1.0',
+      'powershell.exe',
+    );
+    const targetDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rail-install-test-'));
+    const children = [];
+
+    try {
+      const firstInstall = spawnSync(
+        pwshExe,
+        ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', installScript, '-TargetDir', targetDir],
+        { encoding: 'utf8' },
+      );
+      assert.equal(firstInstall.status, 0, firstInstall.stderr);
+      assert.match(firstInstall.stdout, /Hook 活体自检通过/);
+      assert.equal(
+        fs.existsSync(path.join(targetDir, 'config', 'events.jsonl')),
+        false,
+        '安装期 Hook 活体自检不得污染 config/events.jsonl',
+      );
+
+      const hostSidecarProc = spawn(
+        pwshExe,
+        ['-NoProfile', '-Command', 'Start-Sleep -Seconds 30; # main.mjs'],
+        { stdio: 'ignore' },
+      );
+      children.push(hostSidecarProc);
+      writeSidecarPidFile({
+        pidPath: path.join(targetDir, 'config', 'sidecar.pid'),
+        pid: hostSidecarProc.pid,
+        startedAt: Date.now(),
+        execPath: pwshExe,
+      });
+
+      const restartResult = spawnSync(
+        pwshExe,
+        ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', installScript, '-TargetDir', targetDir],
+        { encoding: 'utf8' },
+      );
+      assert.equal(restartResult.status, 0, restartResult.stderr);
+      assert.equal(await waitExit(hostSidecarProc), true);
+      assert.match(restartResult.stdout, new RegExp(`已触发侧边栏 Sidecar 重启（PID ${hostSidecarProc.pid}）`));
+
+      const unrelatedHostProc = spawn(
+        pwshExe,
+        ['-NoProfile', '-Command', 'Start-Sleep -Seconds 30'],
+        { stdio: 'ignore' },
+      );
+      children.push(unrelatedHostProc);
+      writeSidecarPidFile({
+        pidPath: path.join(targetDir, 'config', 'sidecar.pid'),
+        pid: unrelatedHostProc.pid,
+        startedAt: Date.now(),
+        execPath: pwshExe,
+      });
+
+      const guardResult = spawnSync(
+        pwshExe,
+        ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', installScript, '-TargetDir', targetDir],
+        { encoding: 'utf8' },
+      );
+      assert.equal(guardResult.status, 0, guardResult.stderr);
+      assert.equal(unrelatedHostProc.exitCode, null);
+      assert.doesNotMatch(guardResult.stdout, /已触发侧边栏 Sidecar 重启/);
+      unrelatedHostProc.kill();
+    } finally {
+      for (const child of children) {
+        if (child.exitCode === null) {
+          try {
+            child.kill();
+          } catch {
+            // 忽略已退出进程
+          }
+        }
+      }
+      fs.rmSync(targetDir, { recursive: true, force: true });
+    }
+  },
+);

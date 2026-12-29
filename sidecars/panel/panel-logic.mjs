@@ -162,20 +162,24 @@ export const readChangelog = (options = {}) => {
 };
 
 /**
- * 将当前运行中的 Sidecar 进程 PID 与启动时间戳写入 config/sidecar.pid，供安装脚本精准重启。
- * @param {{ pidPath?: string, pid?: number, startedAt?: number }} [options] - 可选路径与进程信息覆盖
+ * 将当前运行中的 Sidecar 进程 PID、启动时间戳与可执行文件路径写入 config/sidecar.pid，供安装脚本精准重启。
+ * @param {{ pidPath?: string, pid?: number, startedAt?: number, execPath?: string }} [options] - 可选路径与进程信息覆盖
  * @returns {boolean} 是否写入成功
  */
 export const writeSidecarPidFile = (options = {}) => {
   const pidPath = options.pidPath ?? DEFAULT_SIDECAR_PID_PATH;
   const pid = Number(options.pid ?? process.pid);
   const startedAt = Number(options.startedAt ?? Date.now());
+  const execPath =
+    typeof options.execPath === 'string' && options.execPath.trim()
+      ? options.execPath.trim()
+      : process.execPath;
   if (!Number.isInteger(pid) || pid <= 0) {
     return false;
   }
   try {
     fs.mkdirSync(path.dirname(pidPath), { recursive: true });
-    fs.writeFileSync(pidPath, `${JSON.stringify({ pid, startedAt })}\n`, 'utf8');
+    fs.writeFileSync(pidPath, `${JSON.stringify({ pid, startedAt, execPath })}\n`, 'utf8');
     return true;
   } catch {
     return false;
