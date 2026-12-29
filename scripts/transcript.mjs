@@ -90,10 +90,9 @@ export const createReminderResponse = (systemMessage) => ({
 });
 
 const installHookPipeGuard = () => {
+  // Hook 入口严格 fail-open：吞掉 stdout/stderr 的管道断开及流错误（EPIPE/EBADF/ECONNRESET 等），绝不非零崩溃
   for (const stream of [process.stdout, process.stderr]) {
-    stream.on('error', (error) => {
-      if (error?.code !== 'EPIPE') throw error;
-    });
+    stream.on('error', () => {});
   }
 };
 
@@ -202,6 +201,9 @@ export const runHookCli = async (handler) => {
       }
     }
   };
+
+  process.on('uncaughtException', () => finish({}, true));
+  process.on('unhandledRejection', () => finish({}, true));
 
   // 保持 guardTimer 活跃直至 finish 清理，防止异步 handler 悬挂于无活跃句柄 Promise 时空 stdout 提前退出
   const guardTimer = setTimeout(() => {

@@ -195,6 +195,7 @@ const start = async () => {
   let shuttingDown = false;
   let stopWatch = () => {};
   const shutdown = (exitCode = 0) => {
+    process.exitCode = exitCode;
     if (shuttingDown) {
       if (exitCode !== 0) {
         process.exit(exitCode);
