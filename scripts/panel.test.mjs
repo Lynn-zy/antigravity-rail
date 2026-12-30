@@ -16,7 +16,11 @@ import {
 } from './config.mjs';
 import { readTriggerStats, recordTriggerEvent, resetTriggerStats } from './stats.mjs';
 import { decodeStdinBuffer, runHookSelfTest } from './transcript.mjs';
-import { startSelfReloadWatcher } from '../sidecars/panel/main.mjs';
+import {
+  createStateVersionTracker,
+  registerApiRoutes,
+  startSelfReloadWatcher,
+} from '../sidecars/panel/main.mjs';
 import {
   buildPanelState,
   handleResetStats,
@@ -322,6 +326,10 @@ const mountPanelScript = async ({
   storageMap = new Map(),
   failNextPost = false,
   updateHandler = null,
+  broadcastHub = null,
+  sharedStateTracker = null,
+  initialWidth = 400,
+  initialHeight = 700,
 }) => {
   const html = fs.readFileSync(PANEL_HTML_PATH, 'utf8');
   const scriptMatches = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
@@ -342,6 +350,7 @@ const mountPanelScript = async ({
   const tabBtns = [getEl('tabWriteGuard'), getEl('tabResponsive'), getEl('tabToolLocale')];
 
   const requests = [];
+  const stateTracker = sharedStateTracker ?? createStateVersionTracker(serverOptions);
   let shouldFailPost = failNextPost;
   let holdNextStateGet = false;
   let heldStateResolver = null;
@@ -350,8 +359,11 @@ const mountPanelScript = async ({
     const body = options.body ? JSON.parse(options.body) : undefined;
     requests.push({ url, method, body });
 
+    if (url === '/api/version' && method === 'GET') {
+      return { ok: true, status: 200, json: async () => ({ version: stateTracker.getVersion() }) };
+    }
     if (url === '/api/state' && method === 'GET') {
-      const payload = buildPanelState(serverOptions);
+      const payload = { ...buildPanelState(serverOptions), stateVersion: stateTracker.getVersion() };
       if (holdNextStateGet) {
         holdNextStateGet = false;
         await new Promise((resolve) => {
@@ -369,11 +381,13 @@ const mountPanelScript = async ({
       if (!res.ok) {
         return { ok: false, status: res.status, json: async () => ({ error: res.error }) };
       }
-      return { ok: true, status: 200, json: async () => res.state };
+      const stateVersion = res.changed ? stateTracker.bump() : stateTracker.getVersion();
+      return { ok: true, status: 200, json: async () => ({ ...res.state, stateVersion }) };
     }
     if (url === '/api/stats/reset' && method === 'POST') {
       const res = handleResetStats(serverOptions);
-      return { ok: true, status: 200, json: async () => res.state };
+      const stateVersion = res.changed ? stateTracker.bump() : stateTracker.getVersion();
+      return { ok: true, status: 200, json: async () => ({ ...res.state, stateVersion }) };
     }
     if (url === '/api/update' && method === 'POST') {
       const payload = updateHandler ? await updateHandler(body) : { status: 'current' };
@@ -390,22 +404,83 @@ const mountPanelScript = async ({
 
   const intervals = new Map();
   let nextIntervalId = 1;
+  const windowListeners = new Map();
+  const docListeners = new Map();
+  const docElListeners = new Map();
+  const resizeCallbacks = [];
+  const intersectionCallbacks = [];
+
+  const addListener = (map, type, fn) => {
+    if (!map.has(type)) map.set(type, []);
+    map.get(type).push(fn);
+  };
+  const dispatchListeners = (map, type, event = {}) => {
+    for (const fn of map.get(type) || []) fn(event);
+  };
+
+  class FakeResizeObserver {
+    constructor(callback) {
+      this.callback = callback;
+      resizeCallbacks.push(callback);
+    }
+    observe() {}
+    disconnect() {}
+  }
+
+  class FakeIntersectionObserver {
+    constructor(callback) {
+      this.callback = callback;
+      intersectionCallbacks.push(callback);
+    }
+    observe() {}
+    disconnect() {}
+  }
+
+  class FakeBroadcastChannel {
+    constructor(name) {
+      this.name = name;
+      this.listeners = [];
+      if (broadcastHub) {
+        if (!broadcastHub.has(name)) broadcastHub.set(name, new Set());
+        broadcastHub.get(name).add(this);
+      }
+    }
+    addEventListener(type, fn) {
+      if (type === 'message') this.listeners.push(fn);
+    }
+    postMessage(data) {
+      if (!broadcastHub) return;
+      for (const peer of broadcastHub.get(this.name) || []) {
+        if (peer === this) continue;
+        for (const fn of peer.listeners) fn({ data });
+      }
+    }
+    close() {
+      broadcastHub?.get(this.name)?.delete(this);
+    }
+  }
 
   const documentObj = {
-    documentElement: { lang: 'en' },
+    documentElement: {
+      lang: 'en',
+      addEventListener: (type, fn) => addListener(docElListeners, type, fn),
+    },
+    body: createFakeElement('body'),
     visibilityState: 'visible',
     getElementById: (id) => getEl(id),
     querySelectorAll: (selector) => (selector === '.tab-btn' ? tabBtns : []),
     createElement: (tag) => createFakeElement(tag),
     createTextNode: (text) => ({ textContent: String(text) }),
-    addEventListener: () => {},
+    addEventListener: (type, fn) => addListener(docListeners, type, fn),
   };
 
   const windowObj = {
+    innerWidth: initialWidth,
+    innerHeight: initialHeight,
     localStorage,
     sidecar: { fetch: sidecarFetch },
     location: { reload: () => {} },
-    addEventListener: () => {},
+    addEventListener: (type, fn) => addListener(windowListeners, type, fn),
   };
 
   const sandbox = {
@@ -413,6 +488,9 @@ const mountPanelScript = async ({
     document: documentObj,
     navigator: { language: 'zh-CN' },
     fetch: sidecarFetch,
+    ResizeObserver: FakeResizeObserver,
+    IntersectionObserver: FakeIntersectionObserver,
+    ...(broadcastHub ? { BroadcastChannel: FakeBroadcastChannel } : {}),
     setTimeout: () => 1,
     clearTimeout: () => {},
     setInterval: (fn) => {
@@ -448,6 +526,7 @@ const mountPanelScript = async ({
 
   return {
     getEl,
+    getDocLang: () => documentObj.documentElement.lang,
     requests,
     storageMap,
     setFailNextPost: (val) => {
@@ -455,7 +534,9 @@ const mountPanelScript = async ({
     },
     holdNextStateGet: () => {
       holdNextStateGet = true;
+      stateTracker.bump();
     },
+    hasHeldStateGet: () => heldStateResolver !== null,
     releaseHeldStateGet: async () => {
       if (heldStateResolver) {
         const resolve = heldStateResolver;
@@ -464,12 +545,24 @@ const mountPanelScript = async ({
       }
       await new Promise((resolve) => setImmediate(resolve));
     },
+    setViewportSize: (width, height) => {
+      windowObj.innerWidth = width;
+      windowObj.innerHeight = height;
+      for (const callback of resizeCallbacks) callback();
+      dispatchListeners(windowListeners, 'resize', {});
+    },
+    emitIntersectionEntries: (entries) => {
+      for (const callback of intersectionCallbacks) callback(entries);
+    },
+    dispatchWindowEvent: (type, event = {}) => dispatchListeners(windowListeners, type, event),
     triggerPollTick,
     runPollTick: async () => {
       triggerPollTick();
       await new Promise((resolve) => setImmediate(resolve));
+      await new Promise((resolve) => setImmediate(resolve));
     },
     flush: async () => {
+      await new Promise((resolve) => setImmediate(resolve));
       await new Promise((resolve) => setImmediate(resolve));
     },
   };
@@ -584,6 +677,8 @@ test('incremental draft preserves external server changes and ignores stale in-f
     // 发起一次慢轮询（捕获旧快照），在其返回前点击应用，迟到的旧轮询不能回滚已应用的 900 档
     ui.holdNextStateGet();
     ui.triggerPollTick();
+    await ui.flush();
+    assert.equal(ui.hasHeldStateGet(), true, '慢轮询必须真实进入 /api/state 挂起态');
     ui.getEl('applyChangesBtn').click();
     await ui.flush();
     await ui.releaseHeldStateGet();
@@ -805,6 +900,201 @@ test('silent auto-check failure stays quiet without opening dialog, showing badg
     assert.equal(ui.getEl('updateBadgeDot').hidden, true);
     assert.equal(ui.getEl('checkUpdateBtn').classList.contains('has-update'), false);
     assert.equal(ui.getEl('statusRow').hidden, true);
+  } finally {
+    ws.cleanup();
+  }
+});
+
+test('registerApiRoutes attaches no-store headers, skips version bump on no-op writes, and tracks external file and env overrides', () => {
+  const ws = createTempWorkspace();
+  const serverOptions = {
+    configPath: ws.configPath,
+    rulesPath: ws.rulesPath,
+    eventsPath: ws.eventsPath,
+  };
+  const prevConfigEnv = process.env.ANTIGRAVITY_RAIL_CONFIG_PATH;
+  const prevEventsEnv = process.env.ANTIGRAVITY_RAIL_EVENTS_PATH;
+
+  try {
+    const routes = new Map();
+    const fakeApp = {
+      api: (routePath, handler, method) => {
+        routes.set(`${method} ${routePath}`, handler);
+      },
+    };
+    class FakeResponse {
+      constructor(body, init = {}) {
+        this.body = body;
+        this.status = init.status ?? 200;
+        this.headers = init.headers ?? {};
+      }
+      json() {
+        return JSON.parse(this.body);
+      }
+    }
+    registerApiRoutes(fakeApp, FakeResponse, {
+      updater: { request: () => ({ ok: true, state: { status: 'idle' } }) },
+      storeOptions: serverOptions,
+    });
+    const invoke = (method, routePath, data) => routes.get(`${method} ${routePath}`)(data);
+
+    const initStateRes = invoke('GET', '/api/state');
+    assert.equal(initStateRes.headers['Cache-Control'], 'no-store');
+    assert.equal(invoke('GET', '/api/changelog').headers['Cache-Control'], 'no-store');
+    assert.equal(invoke('POST', '/api/update', { action: 'status' }).headers['Cache-Control'], 'no-store');
+
+    const v0 = invoke('GET', '/api/version');
+    assert.equal(v0.headers['Cache-Control'], 'no-store');
+    assert.equal(v0.json().version, initStateRes.json().stateVersion);
+
+    // 非法提交、空统计清零与重复相同配置均不得误增版本号
+    const badPost = invoke('POST', '/api/settings', { writeGuard: { presetId: '300' } });
+    assert.equal(badPost.status, 400);
+    assert.equal(badPost.headers['Cache-Control'], 'no-store');
+    assert.equal(invoke('GET', '/api/version').json().version, v0.json().version);
+
+    const emptyReset = invoke('POST', '/api/stats/reset');
+    assert.equal(emptyReset.headers['Cache-Control'], 'no-store');
+    assert.equal(emptyReset.json().stateVersion, v0.json().version);
+
+    const okPost = invoke('POST', '/api/settings', { writeGuard: { presetId: '500' } });
+    assert.equal(okPost.status, 200);
+    assert.equal(okPost.headers['Cache-Control'], 'no-store');
+    const v1 = okPost.json().stateVersion;
+    assert.notEqual(v1, v0.json().version);
+
+    const duplicatePost = invoke('POST', '/api/settings', { writeGuard: { presetId: '500' } });
+    assert.equal(duplicatePost.json().stateVersion, v1);
+
+    // 外部写入 events.jsonl、修改 AGENTS.md 与环境变量覆盖均被版本追踪器感知
+    recordTriggerEvent('responsive_reminder', { eventsPath: ws.eventsPath });
+    const v2 = invoke('GET', '/api/version').json().version;
+    assert.notEqual(v2, v1);
+
+    const resetNonEmpty = invoke('POST', '/api/stats/reset');
+    const v3 = resetNonEmpty.json().stateVersion;
+    assert.notEqual(v3, v2);
+
+    fs.writeFileSync(ws.rulesPath, `${fs.readFileSync(ws.rulesPath, 'utf8')}\n`, 'utf8');
+    assert.notEqual(invoke('GET', '/api/version').json().version, v3);
+
+    process.env.ANTIGRAVITY_RAIL_CONFIG_PATH = ws.configPath;
+    process.env.ANTIGRAVITY_RAIL_EVENTS_PATH = ws.eventsPath;
+    const envTracker = createStateVersionTracker();
+    const envV0 = envTracker.getVersion();
+    recordTriggerEvent('write_oversize');
+    assert.notEqual(envTracker.getVersion(), envV0);
+  } finally {
+    if (prevConfigEnv === undefined) delete process.env.ANTIGRAVITY_RAIL_CONFIG_PATH;
+    else process.env.ANTIGRAVITY_RAIL_CONFIG_PATH = prevConfigEnv;
+    if (prevEventsEnv === undefined) delete process.env.ANTIGRAVITY_RAIL_EVENTS_PATH;
+    else process.env.ANTIGRAVITY_RAIL_EVENTS_PATH = prevEventsEnv;
+    ws.cleanup();
+  }
+});
+
+test('same-origin sessions sync settings, stats reset, language, and pruneDraftPatch without masking external edits', async () => {
+  const ws = createTempWorkspace();
+  const serverOptions = {
+    configPath: ws.configPath,
+    rulesPath: ws.rulesPath,
+    eventsPath: ws.eventsPath,
+  };
+
+  try {
+    const hub = new Map();
+    const sharedStorage = new Map();
+    const sharedStateTracker = createStateVersionTracker(serverOptions);
+    const sessionA = await mountPanelScript({
+      serverOptions,
+      storageMap: sharedStorage,
+      broadcastHub: hub,
+      sharedStateTracker,
+    });
+    const sessionB = await mountPanelScript({
+      serverOptions,
+      storageMap: sharedStorage,
+      broadcastHub: hub,
+      sharedStateTracker,
+    });
+    assert.equal(sessionA.getEl('writePresetList').children[1].getAttribute('aria-pressed'), 'true');
+    assert.equal(sessionA.getDocLang(), 'zh-CN');
+
+    // 会话 A 暂存 responsive 草稿；会话 B 切换 writeGuard 为 900 档并应用，会话 A 同步新档位且保留自身草稿
+    sessionA.getEl('respEnabledToggle').click();
+    sessionB.getEl('writePresetList').children[2].click();
+    sessionB.getEl('applyChangesBtn').click();
+    await sessionB.flush();
+    await sessionA.flush();
+    assert.equal(sessionA.getEl('writePresetList').children[2].getAttribute('aria-pressed'), 'true');
+    assert.equal(sessionA.getEl('pendingResponsive').hidden, false);
+    assert.equal(sessionA.getEl('pendingWriteGuard').hidden, true);
+    sessionA.getEl('discardChangesBtn').click();
+
+    // 外部修改配置为 500 档且存在统计记录；会话 A 直接点击清零时必须同步外部新档位，不得因推进 stateVersion 而屏蔽
+    recordTriggerEvent('write_oversize', { eventsPath: ws.eventsPath });
+    await sessionA.runPollTick();
+    assert.equal(sessionA.getEl('writeOversizeCount').textContent, '1');
+    handleUpdateSettings({ writeGuard: { presetId: '500' } }, serverOptions);
+    sessionA.getEl('resetStatsBtn').click();
+    await sessionA.flush();
+    await sessionB.flush();
+    assert.equal(sessionA.getEl('writeOversizeCount').textContent, '0');
+    assert.equal(sessionB.getEl('writeOversizeCount').textContent, '0');
+    assert.equal(sessionA.getEl('writePresetList').children[0].getAttribute('aria-pressed'), 'true');
+
+    // 会话 B 切换语言，会话 A 通过 BroadcastChannel 同步；storage 事件亦可同步回中文
+    sessionB.getEl('langToggleBtn').click();
+    assert.equal(sessionA.getDocLang(), 'en');
+    assert.equal(sessionA.getEl('applyBarText').textContent, 'All settings applied');
+
+    sessionA.dispatchWindowEvent('storage', { key: 'antigravity-rail-ui-lang', newValue: 'zh' });
+    assert.equal(sessionA.getDocLang(), 'zh-CN');
+    assert.equal(sessionA.getEl('applyBarText').textContent, '当前设置已生效');
+  } finally {
+    ws.cleanup();
+  }
+});
+
+test('isolated panel pauses polling while 0x0 hidden and resyncs settings and language on ResizeObserver or IntersectionObserver return', async () => {
+  const ws = createTempWorkspace();
+  const serverOptions = {
+    configPath: ws.configPath,
+    rulesPath: ws.rulesPath,
+    eventsPath: ws.eventsPath,
+  };
+  const sharedStorage = new Map();
+
+  try {
+    const isolatedPanel = await mountPanelScript({ serverOptions, storageMap: sharedStorage });
+    assert.equal(isolatedPanel.getEl('writePresetList').children[1].getAttribute('aria-pressed'), 'true');
+
+    isolatedPanel.setViewportSize(0, 0);
+    const beforeHiddenSyncCount = isolatedPanel.requests.filter(
+      (request) => request.url === '/api/version' || request.url === '/api/state',
+    ).length;
+    await isolatedPanel.runPollTick();
+    assert.equal(
+      isolatedPanel.requests.filter(
+        (request) => request.url === '/api/version' || request.url === '/api/state',
+      ).length,
+      beforeHiddenSyncCount,
+      '0x0 隐藏态应暂停轮询请求',
+    );
+
+    // 离线期间外部改档位且另一会话写 localStorage 改语言，恢复尺寸瞬间两者均同步
+    handleUpdateSettings({ writeGuard: { presetId: '900' } }, serverOptions);
+    sharedStorage.set('antigravity-rail-ui-lang', 'en');
+    isolatedPanel.setViewportSize(380, 720);
+    await isolatedPanel.flush();
+    assert.equal(isolatedPanel.getEl('writePresetList').children[2].getAttribute('aria-pressed'), 'true');
+    assert.equal(isolatedPanel.getDocLang(), 'en');
+
+    // IntersectionObserver 同批次出现 [false, true] 跃迁时不得漏掉同步
+    handleUpdateSettings({ writeGuard: { presetId: '500' } }, serverOptions);
+    isolatedPanel.emitIntersectionEntries([{ isIntersecting: false }, { isIntersecting: true }]);
+    await isolatedPanel.flush();
+    assert.equal(isolatedPanel.getEl('writePresetList').children[0].getAttribute('aria-pressed'), 'true');
   } finally {
     ws.cleanup();
   }

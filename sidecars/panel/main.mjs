@@ -4,6 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
+  DEFAULT_CONFIG_PATH,
+  DEFAULT_RULES_PATH,
+} from '../../scripts/config.mjs';
+import { DEFAULT_EVENTS_PATH } from '../../scripts/stats.mjs';
+import {
   buildPanelState,
   handleResetStats,
   handleUpdateSettings,
@@ -173,11 +178,106 @@ const loadSidecarSdk = async () => {
   return import(fileUrl);
 };
 
-const jsonErrorResponse = (Response, status, error) =>
-  new Response(JSON.stringify({ error }), {
+const captureFileStatToken = (filePath) => {
+  try {
+    const stat = fs.statSync(filePath);
+    return `${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}:${stat.ino}`;
+  } catch (error) {
+    return error?.code === 'ENOENT' ? 'missing' : 'err';
+  }
+};
+
+/**
+ * 创建面板状态版本追踪器：组合进程内变更序号与关键状态文件（settings.json、AGENTS.md、events.jsonl）stat 指纹，
+ * 与 config.mjs / stats.mjs 一致遵循 `options > 环境变量 > 默认路径` 解析规则，同时感知跨会话写入与 Hook 外部写盘。
+ * @param {{ configPath?: string, rulesPath?: string, eventsPath?: string }} [options] - 可选路径覆盖
+ * @returns {{ getVersion: () => string, bump: () => string }} 版本读取与递增接口
+ */
+export const createStateVersionTracker = (options = {}) => {
+  const trackedPaths = [
+    options.configPath || process.env.ANTIGRAVITY_RAIL_CONFIG_PATH || DEFAULT_CONFIG_PATH,
+    options.rulesPath || DEFAULT_RULES_PATH,
+    options.eventsPath || process.env.ANTIGRAVITY_RAIL_EVENTS_PATH || DEFAULT_EVENTS_PATH,
+  ].filter(Boolean);
+  let mutationSeq = 0;
+
+  const getVersion = () =>
+    `${mutationSeq}|${trackedPaths.map(captureFileStatToken).join('|')}`;
+
+  const bump = () => {
+    mutationSeq += 1;
+    return getVersion();
+  };
+
+  return { getVersion, bump };
+};
+
+const jsonResponse = (Response, payload, status = 200) =>
+  new Response(JSON.stringify(payload), {
     status,
     contentType: 'application/json; charset=utf-8',
+    headers: { 'Cache-Control': 'no-store' },
   });
+
+/**
+ * 向 SidecarApp 注册全部配置、统计、版本探测与更新接口，统一附带 `Cache-Control: no-store`，并在状态类响应中附带 `stateVersion`。
+ * 副作用：向传入的 `app` 实例注册 6 个 `/api/*` 路由。
+ * @param {object} app - SidecarApp 实例
+ * @param {Function} Response - Sidecar Response 构造函数
+ * @param {{ updater: { request: (data: unknown) => { ok: boolean, status?: number, state?: unknown, error?: string } }, storeOptions?: { configPath?: string, rulesPath?: string, eventsPath?: string, manifestPath?: string, changelogPath?: string } }} dependencies - 路由依赖
+ * @returns {void}
+ */
+export const registerApiRoutes = (app, Response, { updater, storeOptions = {} }) => {
+  const stateTracker = createStateVersionTracker(storeOptions);
+
+  app.api('/api/version', () => jsonResponse(Response, { version: stateTracker.getVersion() }), 'GET');
+
+  app.api(
+    '/api/state',
+    () =>
+      jsonResponse(Response, {
+        ...buildPanelState(storeOptions),
+        stateVersion: stateTracker.getVersion(),
+      }),
+    'GET',
+  );
+
+  app.api('/api/changelog', () => jsonResponse(Response, readChangelog(storeOptions)), 'GET');
+
+  app.api(
+    '/api/settings',
+    (data) => {
+      const result = handleUpdateSettings(data, storeOptions);
+      if (!result.ok) {
+        return jsonResponse(Response, { error: result.error }, result.status);
+      }
+      const stateVersion = result.changed ? stateTracker.bump() : stateTracker.getVersion();
+      return jsonResponse(Response, { ...result.state, stateVersion });
+    },
+    'POST',
+  );
+
+  app.api(
+    '/api/stats/reset',
+    () => {
+      const result = handleResetStats(storeOptions);
+      const stateVersion = result.changed ? stateTracker.bump() : stateTracker.getVersion();
+      return jsonResponse(Response, { ...result.state, stateVersion });
+    },
+    'POST',
+  );
+
+  app.api(
+    '/api/update',
+    (data) => {
+      const result = updater.request(data);
+      return result.ok
+        ? jsonResponse(Response, result.state)
+        : jsonResponse(Response, { error: result.error }, result.status);
+    },
+    'POST',
+  );
+};
 
 const start = async () => {
   let shutdownImpl = (exitCode) => process.exit(exitCode);
@@ -232,29 +332,7 @@ const start = async () => {
     });
   });
 
-  app.api('/api/state', () => buildPanelState(), 'GET');
-
-  app.api('/api/changelog', () => readChangelog(), 'GET');
-
-  app.api(
-    '/api/settings',
-    (data) => {
-      const result = handleUpdateSettings(data);
-      return result.ok ? result.state : jsonErrorResponse(Response, result.status, result.error);
-    },
-    'POST',
-  );
-
-  app.api('/api/stats/reset', () => handleResetStats().state, 'POST');
-
-  app.api(
-    '/api/update',
-    (data) => {
-      const result = updater.request(data);
-      return result.ok ? result.state : jsonErrorResponse(Response, result.status, result.error);
-    },
-    'POST',
-  );
+  registerApiRoutes(app, Response, { updater });
 
   await app.run();
   writeSidecarPidFile();

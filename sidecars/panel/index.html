@@ -1933,13 +1933,51 @@
       let busy = false;
       let applying = false;
       let loading = false;
+      let versionCheckInFlight = false;
+      let queuedResync = false;
+      let reloadPollTimer = null;
       let stateEpoch = 0;
+      let versionSyncSeq = 0;
+      let stateVersion = '';
       let activeTab = 'writeGuard';
       let lastPanelState = null;
       let lastSettingsSnapshot = '';
       let appliedSettings = cloneSettings(DEFAULT_CLIENT_SETTINGS);
       let draftPatch = {};
       const getEffectiveSettings = () => mergeSettings(appliedSettings, draftPatch);
+
+      const syncChannel = (() => {
+        try {
+          return typeof BroadcastChannel === 'function'
+            ? new BroadcastChannel('antigravity-rail:sync')
+            : null;
+        } catch {
+          return null;
+        }
+      })();
+
+      const broadcastSync = (message) => {
+        if (!syncChannel) return;
+        try {
+          syncChannel.postMessage(message);
+        } catch {
+          // 忽略沙箱隔离环境下的通道发送异常
+        }
+      };
+
+      const canAutoSync = () =>
+        document.visibilityState === 'visible' && !busy && reloadPollTimer === null;
+
+      const isPanelLaidOut = () =>
+        typeof window.innerWidth !== 'number' ||
+        typeof window.innerHeight !== 'number' ||
+        (window.innerWidth > 0 && window.innerHeight > 0);
+
+      const recordStateVersion = (rawState) => {
+        if (typeof rawState?.stateVersion === 'string') {
+          stateVersion = rawState.stateVersion;
+        }
+      };
       let lastStats = {
         writeOversizeCount: 0,
         writeReminderCount: 0,
@@ -2355,11 +2393,19 @@
 
         if (nextState) {
           onSuccess(nextState);
+          if (queuedResync && canAutoSync()) {
+            queuedResync = false;
+            void checkVersionAndSync();
+          }
           return;
         }
 
         syncInteractiveState();
         setStatus(() => failFormatter(errorMessage), 'err');
+        if (queuedResync && canAutoSync()) {
+          queuedResync = false;
+          void checkVersionAndSync();
+        }
       };
 
       const applyDraftSettings = () => {
@@ -2369,17 +2415,22 @@
         const payload = JSON.parse(JSON.stringify(draftPatch));
         // 递增代次以废弃飞行中的旧轮询响应，避免旧状态覆盖刚应用的配置
         stateEpoch += 1;
+        versionSyncSeq += 1;
+        queuedResync = false;
         applying = true;
         return runMutation(
           () => dict().applyingChanges,
           () => postJson('/api/settings', payload),
           (nextState) => {
             stateEpoch += 1;
+            versionSyncSeq += 1;
+            recordStateVersion(nextState);
             appliedSettings = cloneSettings(nextState.settings);
             draftPatch = {};
             clearPersistedDraft();
             render(nextState);
             setStatus(() => dict().applySuccess(appliedCount), 'ok');
+            broadcastSync({ type: 'state-changed', version: stateVersion });
           },
           (msg) => dict().updateSettingsFail(msg),
         );
@@ -2395,12 +2446,25 @@
 
       const resetStats = () => {
         if (resetStatsBtn.disabled) return;
+        stateEpoch += 1;
+        versionSyncSeq += 1;
+        queuedResync = false;
         return runMutation(
           null,
           () => postJson('/api/stats/reset', {}),
           (nextState) => {
-            refreshStatsOnly(nextState);
+            stateEpoch += 1;
+            versionSyncSeq += 1;
+            recordStateVersion(nextState);
+            // 若清零前外部已变更配置，必须同步设置区并裁剪草稿，避免推进 stateVersion 后屏蔽外部配置改动
+            if (buildSettingsSnapshot(nextState) !== lastSettingsSnapshot) {
+              syncServerState(nextState, false);
+              render(nextState);
+            } else {
+              refreshStatsOnly(nextState);
+            }
             setStatus(() => dict().statsResetDone, 'ok');
+            broadcastSync({ type: 'state-changed', version: stateVersion });
           },
           (msg) => dict().resetStatsFail(msg),
         );
@@ -2417,14 +2481,20 @@
       };
 
       const loadState = async (silent = false) => {
-        if (loading) return;
+        if (loading) {
+          if (silent) queuedResync = true;
+          return;
+        }
         loading = true;
+        queuedResync = false;
         const requestEpoch = stateEpoch;
         try {
           const res = await apiFetch('/api/state', { method: 'GET', cache: 'no-store' });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const state = await res.json();
           if (requestEpoch !== stateEpoch || busy) return;
+          versionSyncSeq += 1;
+          recordStateVersion(state);
           const prevRecentSig = JSON.stringify(lastStats.recentEvents);
           const nextSettingsSnapshot = buildSettingsSnapshot(state);
           const isInitial = !lastPanelState;
@@ -2452,6 +2522,46 @@
           }
         } finally {
           loading = false;
+          if (queuedResync && canAutoSync()) {
+            queuedResync = false;
+            void checkVersionAndSync();
+          }
+        }
+      };
+
+      const checkVersionAndSync = async () => {
+        if (!canAutoSync()) return;
+        if (versionCheckInFlight || loading) {
+          queuedResync = true;
+          return;
+        }
+        if (!lastPanelState) {
+          await loadState(false);
+          return;
+        }
+        versionCheckInFlight = true;
+        const requestEpoch = stateEpoch;
+        const requestSyncSeq = versionSyncSeq;
+        let needsFullRefresh = false;
+        try {
+          const res = await apiFetch('/api/version', { method: 'GET', cache: 'no-store' });
+          if (requestEpoch !== stateEpoch || requestSyncSeq !== versionSyncSeq || busy) return;
+          if (res.ok) {
+            const data = await res.json();
+            const nextVersion = typeof data?.version === 'string' ? data.version : '';
+            needsFullRefresh = !nextVersion || nextVersion !== stateVersion;
+          }
+        } catch {
+          // Sidecar 重载期间短暂断连静默跳过，等待下轮探测
+        } finally {
+          versionCheckInFlight = false;
+        }
+        if (needsFullRefresh && requestEpoch === stateEpoch && requestSyncSeq === versionSyncSeq && canAutoSync()) {
+          queuedResync = false;
+          await loadState(true);
+        } else if (queuedResync && canAutoSync()) {
+          queuedResync = false;
+          void checkVersionAndSync();
         }
       };
 
@@ -2570,7 +2680,6 @@
       let updatePollTimer = null;
       let updatePollInFlight = false;
       let silentUpdatePollAttempts = 0;
-      let reloadPollTimer = null;
       let reloadCountdownTimer = null;
       let reloadCountdownLeft = 0;
 
@@ -2967,12 +3076,15 @@
         }
       };
 
-      const switchLanguage = () => {
-        currentLang = currentLang === 'zh' ? 'en' : 'zh';
-        try {
-          window.localStorage.setItem(LANG_STORAGE_KEY, currentLang);
-        } catch {
-          // 忽略禁用存储环境下的异常
+      const applyLanguage = (nextLang, { persist = false, broadcast = false } = {}) => {
+        if ((nextLang !== 'zh' && nextLang !== 'en') || nextLang === currentLang) return;
+        currentLang = nextLang;
+        if (persist) {
+          try {
+            window.localStorage.setItem(LANG_STORAGE_KEY, currentLang);
+          } catch {
+            // 忽略禁用存储环境下的异常
+          }
         }
         applyStaticTranslations();
         if (lastPanelState) {
@@ -2986,6 +3098,13 @@
         } else {
           syncUpdateBadge();
         }
+        if (broadcast) {
+          broadcastSync({ type: 'lang-changed', lang: currentLang });
+        }
+      };
+
+      const switchLanguage = () => {
+        applyLanguage(currentLang === 'zh' ? 'en' : 'zh', { persist: true, broadcast: true });
       };
 
       langToggleBtn.addEventListener('click', switchLanguage);
@@ -3042,31 +3161,115 @@
         }
       });
 
-      // 切回面板或面板可见期间自动拉取最新统计（短节流避免 focus 与 visibilitychange 连发两次请求）
-      let lastAutoRefreshAt = 0;
-      const refreshOnReturn = () => {
-        const now = Date.now();
-        if (busy || reloadPollTimer !== null || now - lastAutoRefreshAt < 500) return;
-        lastAutoRefreshAt = now;
-        loadState(true);
+      const syncLanguageFromStorage = () => {
+        try {
+          const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
+          if (saved === 'zh' || saved === 'en') {
+            applyLanguage(saved);
+          }
+        } catch {
+          // 忽略禁用存储环境下的异常
+        }
       };
-      window.addEventListener('focus', refreshOnReturn);
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') refreshOnReturn();
-      });
 
-      const STATS_POLL_MS = 3000;
-      setInterval(() => {
-        if (
-          document.visibilityState !== 'visible' ||
-          busy ||
-          loading ||
-          reloadPollTimer !== null
-        ) {
+      // 跨会话/外部状态同步：同源 BroadcastChannel + storage 语言同步 + 可见/尺寸恢复/聚焦/悬停触发 + 轻量版本轮询
+      const TRIGGER_THROTTLE_MS = 250;
+      let lastAutoRefreshAt = 0;
+      const triggerSync = ({ bypassThrottle = false, forceFull = false } = {}) => {
+        syncLanguageFromStorage();
+        const now = Date.now();
+        if (!canAutoSync()) {
+          if (bypassThrottle) queuedResync = true;
           return;
         }
-        loadState(true);
-      }, STATS_POLL_MS);
+        if (!bypassThrottle && now - lastAutoRefreshAt < TRIGGER_THROTTLE_MS) {
+          return;
+        }
+        lastAutoRefreshAt = now;
+        if (forceFull) {
+          void loadState(true);
+        } else {
+          void checkVersionAndSync();
+        }
+      };
+
+      if (syncChannel) {
+        syncChannel.addEventListener('message', (event) => {
+          const data = event?.data;
+          if (!data || typeof data !== 'object') return;
+          if (data.type === 'lang-changed') {
+            applyLanguage(data.lang);
+            return;
+          }
+          if (data.type === 'state-changed') {
+            const nextVersion = typeof data.version === 'string' ? data.version : '';
+            if (nextVersion && nextVersion === stateVersion) return;
+            triggerSync({ bypassThrottle: true, forceFull: Boolean(nextVersion) });
+          }
+        });
+      }
+
+      window.addEventListener('storage', (event) => {
+        if (event?.key === LANG_STORAGE_KEY) {
+          applyLanguage(event.newValue);
+        }
+      });
+
+      window.addEventListener('focus', () => triggerSync());
+      window.addEventListener('pageshow', () => triggerSync({ bypassThrottle: true }));
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') triggerSync({ bypassThrottle: true });
+      });
+      document.documentElement?.addEventListener?.('pointerenter', () => triggerSync());
+
+      let lastLaidOut = isPanelLaidOut();
+      const handleLayoutVisibility = () => {
+        const nowLaidOut = isPanelLaidOut();
+        if (!lastLaidOut && nowLaidOut) {
+          triggerSync({ bypassThrottle: true });
+        }
+        lastLaidOut = nowLaidOut;
+      };
+      window.addEventListener('resize', handleLayoutVisibility);
+      let resizeObserver = null;
+      if (typeof ResizeObserver === 'function') {
+        resizeObserver = new ResizeObserver(handleLayoutVisibility);
+        resizeObserver.observe(document.documentElement);
+      }
+
+      let lastIntersecting = true;
+      let intersectionObserver = null;
+      if (typeof IntersectionObserver === 'function' && document.body) {
+        intersectionObserver = new IntersectionObserver((entries) => {
+          let becameVisible = false;
+          for (const entry of entries) {
+            const nowIntersecting = Boolean(entry?.isIntersecting);
+            if (!lastIntersecting && nowIntersecting) {
+              becameVisible = true;
+            }
+            lastIntersecting = nowIntersecting;
+          }
+          if (becameVisible) {
+            triggerSync({ bypassThrottle: true });
+          }
+        });
+        intersectionObserver.observe(document.body);
+      }
+
+      const VERSION_POLL_MS = 1500;
+      const pollTimer = setInterval(() => {
+        if (!canAutoSync() || !isPanelLaidOut()) {
+          return;
+        }
+        void checkVersionAndSync();
+      }, VERSION_POLL_MS);
+
+      window.addEventListener('beforeunload', () => {
+        clearInterval(pollTimer);
+        resizeObserver?.disconnect();
+        intersectionObserver?.disconnect();
+        syncChannel?.close();
+      });
 
       applyStaticTranslations();
       loadState();
