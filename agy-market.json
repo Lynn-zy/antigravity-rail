@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "pluginRoot": ".",
+  "categories": ["developer-tools", "security"],
+  "tags": ["guardrails", "hooks", "sidecar", "write-guard", "developer-tools"],
+  "platforms": ["win32", "darwin", "linux"],
+  "preservePaths": [
+    "config/**"
+  ]
+}

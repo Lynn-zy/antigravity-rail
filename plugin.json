@@ -12,5 +12,10 @@
     "type": "git",
     "url": "https://github.com/Lynn-zy/antigravity-rail.git"
   },
-  "logo": "assets/logo.svg"
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "打开 Antigravity Rail 侧边栏调整分段写入与进度汇报配置",
+    "查看当前 Antigravity Rail 已启用的护栏模块和规则档位",
+    "检查最近的护栏触发统计记录"
+  ]
 }
